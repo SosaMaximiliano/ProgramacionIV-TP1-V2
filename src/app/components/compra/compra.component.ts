@@ -3,13 +3,14 @@ import { Butaca } from '../../models/butaca.model';
 import { Funcion } from '../../models/funcion.model';
 import { CurrencyPipe } from '@angular/common';
 import { VentaService } from '../../services/venta.service';
-import { FormaPago } from '../../models/venta.model';
+import { FormaPago, RecompensaCanje } from '../../models/venta.model';
 import { Router, RouterLink } from '@angular/router';
 import { CarritoService } from '../../services/carrito.service';
 import QRCode from 'qrcode';
 import { jsPDF } from 'jspdf';
-import { Usuario } from '../../models/usuario.model';
 import { getSupabaseClient } from '../../services/supabase-client';
+import { EntradaService } from '../../services/entrada.service';
+import { PuntosService } from '../../services/puntos.service';
 
 @Component({
   imports: [CurrencyPipe, RouterLink],
@@ -44,11 +45,17 @@ export class CompraComponent {
   validandoCupon = signal(false);
   errorCupon = signal('');
   esUsuarioRegistrado = signal(false);
+  recompensaSeleccionada = signal<RecompensaCanje | null>(null);
+  saldoPuntos = signal(0);
+  errorCanje = signal('');
+  recompensas: RecompensaCanje[] = ['entrada_50', 'entrada_100', 'combo_30', 'combo_50'];
 
   constructor(
     private ventaService: VentaService,
     private carritoService: CarritoService,
     private router: Router,
+    private entradaService: EntradaService,
+    private puntosService: PuntosService,
   ) {
     const state = history.state as {
       datosCompra?: {
@@ -116,6 +123,7 @@ export class CompraComponent {
           precioUnitario: item.producto.precio,
         })),
         codigoCupon: this.cuponAplicado()?.codigo ?? null,
+        recompensa: this.recompensaSeleccionada(),
       });
 
       this.ventaId.set(ventaId);
@@ -169,7 +177,7 @@ export class CompraComponent {
     return precio * cantidad;
   }
 
-  descargarComprobantePdf(): void {
+  async descargarComprobantePdf(): Promise<void> {
     if (!this.ventaId() || !this.funcion) return;
     if (!this.qrImagen()) {
       this.errorPdf.set('El comprobante requiere el código QR, que no pudo generarse.');
@@ -257,6 +265,15 @@ export class CompraComponent {
         }
       }
 
+      const entradas = await this.entradaService.obtenerCodigosPorVenta(this.ventaId());
+      console.log(entradas);
+
+      if (entradas.length > 0) {
+        entradas.forEach((e) => {
+          agregarLinea(`Entrada: ${e.codigo}`, { negrita: true });
+        });
+      }
+
       y += 3;
       agregarLinea('RESUMEN', { negrita: true });
       agregarImporte('Subtotal', this.totalCompra());
@@ -317,11 +334,13 @@ export class CompraComponent {
   descuentoPrimeraCompra = signal(0);
   descuentoMayoresDe50 = signal(0);
   saldoCredito = signal(0);
-  descuentoPorcentaje = computed(
-    () =>
+  descuentoPorcentaje = computed(() =>
+    Math.min(
+      100,
       this.descuentoPrimeraCompra() +
-      this.descuentoMayoresDe50() +
-      (this.cuponAplicado()?.porcentaje ?? 0),
+        this.descuentoMayoresDe50() +
+        (this.cuponAplicado()?.porcentaje ?? 0),
+    ),
   );
 
   async ngOnInit(): Promise<void> {
@@ -344,6 +363,16 @@ export class CompraComponent {
       console.error(error);
       this.errorCompra.set('No pudimos comprobar si corresponde el descuento.');
     }
+
+    if (this.esUsuarioRegistrado()) {
+      try {
+        const resumen = await this.puntosService.obtenerResumen();
+        this.saldoPuntos.set(resumen.saldo);
+      } catch (error) {
+        console.error(error);
+        this.errorCanje.set('No pudimos cargar tu saldo de puntos.');
+      }
+    }
   }
 
   importeDescuento(): number {
@@ -364,9 +393,11 @@ export class CompraComponent {
       this.importeDescuento() - this.importeDescuentoPrimeraCompra() - this.importeDescuentoCupon()
     );
   }
-
   totalConDescuento(): number {
-    return this.totalCompra() - this.importeDescuento();
+    return Math.max(
+      0,
+      this.totalCompra() - this.importeDescuento() - this.importeDescuentoRecompensa(),
+    );
   }
 
   creditoAplicado(): number {
@@ -410,5 +441,77 @@ export class CompraComponent {
     this.cuponAplicado.set(null);
     this.codigoCupon.set('');
     this.errorCupon.set('');
+  }
+
+  private porcentajeDeRecompensa(recompensa: RecompensaCanje): number {
+    return recompensa.endsWith('_50') ? 50 : recompensa === 'entrada_100' ? 100 : 30;
+  }
+
+  private importeBrutoElegible(recompensa: RecompensaCanje): number {
+    if (recompensa.startsWith('entrada_')) {
+      const butaca = this.butacas[0];
+      return butaca ? this.precioButaca(butaca) : 0;
+    }
+
+    const combo = this.carritoService
+      .carrito()
+      .find((item) => item.producto.categoria === 'Combo' && item.cantidad > 0);
+
+    return combo?.producto.precio ?? 0;
+  }
+
+  private importeNetoElegible(recompensa: RecompensaCanje): number {
+    const total = this.totalCompra();
+    if (total <= 0) return 0;
+
+    const totalConDescuentosPrevios = Math.max(0, total - this.importeDescuento());
+    const proporción = totalConDescuentosPrevios / total;
+
+    return Math.round(this.importeBrutoElegible(recompensa) * proporción * 100) / 100;
+  }
+
+  importeDescuentoRecompensa(): number {
+    const recompensa = this.recompensaSeleccionada();
+    if (!recompensa) return 0;
+
+    const importe = this.importeNetoElegible(recompensa);
+    return Math.round(importe * this.porcentajeDeRecompensa(recompensa)) / 100;
+  }
+
+  puntosNecesarios(recompensa: RecompensaCanje): number {
+    return Math.ceil(this.importeDescuentoPreview(recompensa) * 100);
+  }
+
+  private importeDescuentoPreview(recompensa: RecompensaCanje): number {
+    const importe = this.importeNetoElegible(recompensa);
+    return Math.round(importe * this.porcentajeDeRecompensa(recompensa)) / 100;
+  }
+
+  puedeCanjear(recompensa: RecompensaCanje): boolean {
+    const tieneArticuloElegible = recompensa.startsWith('entrada_')
+      ? this.butacas.length > 0
+      : this.carritoService
+          .carrito()
+          .some((item) => item.producto.categoria === 'Combo' && item.cantidad > 0);
+
+    const puntos = this.puntosNecesarios(recompensa);
+    return (
+      this.esUsuarioRegistrado() &&
+      tieneArticuloElegible &&
+      puntos > 0 &&
+      this.saldoPuntos() >= puntos
+    );
+  }
+
+  seleccionarRecompensa(recompensa: RecompensaCanje): void {
+    if (this.recompensaSeleccionada() === recompensa) {
+      this.recompensaSeleccionada.set(null);
+      return;
+    }
+
+    if (!this.puedeCanjear(recompensa)) return;
+
+    this.recompensaSeleccionada.set(recompensa);
+    this.errorCanje.set('');
   }
 }

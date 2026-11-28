@@ -3,6 +3,7 @@ export interface Producto {
   nombre: string;
   precio: number;
   categoria: string;
+  activo: boolean;
 }
 
 export interface DetalleProductoDesdeSupabase {
@@ -20,4 +21,9 @@ export interface ProductoCompra {
   productoId: string;
   cantidad: number;
   precioUnitario: number;
+}
+
+export interface ComponenteCombo {
+  productoId: string;
+  cantidad: number;
 }

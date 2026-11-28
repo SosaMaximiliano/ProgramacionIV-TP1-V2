@@ -16,11 +16,18 @@
         <a class="nav-login" routerLink="/mis-compras">Mis compras</a>
         <button class="nav-cta" type="button" (click)="cerrarSesion()">Salir</button>
         @if (rolActual() === 'administrador') {
-          <div class="admin-nav-links" aria-label="Administración">
-            <a routerLink="/admin/peliculas">Películas</a>
-            <a routerLink="/admin/funciones">Funciones</a>
-            <a routerLink="/admin/reportes">Reportes</a>
-          </div>
+          <details #adminMenu class="admin-dropdown">
+            <summary aria-label="Abrir menú de administración">
+              Administración
+              <span aria-hidden="true">⌄</span>
+            </summary>
+            <nav class="admin-dropdown-panel" aria-label="Opciones de administración">
+              <a routerLink="/admin/peliculas" (click)="adminMenu.open = false">Películas</a>
+              <a routerLink="/admin/funciones" (click)="adminMenu.open = false">Funciones</a>
+              <a routerLink="/admin/reportes" (click)="adminMenu.open = false">Reportes</a>
+              <a routerLink="/admin/productos" (click)="adminMenu.open = false">Productos</a>
+            </nav>
+          </details>
         }
 
         @if (rolActual() === 'empleado' || rolActual() === 'administrador') {

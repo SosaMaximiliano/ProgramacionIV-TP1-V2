@@ -87,6 +87,12 @@ export const routes: Routes = [
     canActivate: [administradorGuard],
   },
   {
+    path: 'admin/productos',
+    loadComponent: () =>
+      import('./components/productos/productos.component').then((m) => m.ProductosComponent),
+    canActivate: [administradorGuard],
+  },
+  {
     path: 'validar-entradas',
     loadComponent: () =>
       import('./components/validar-entrada/validar-entrada.component').then(

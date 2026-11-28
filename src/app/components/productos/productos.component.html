@@ -1,0 +1,299 @@
+<main class="products-page">
+  <header class="page-heading">
+    <span class="section-kicker">ADMINISTRACIÓN</span>
+    <h1>Productos y combos</h1>
+    <p>Administrá el catálogo del Candy Bar y la composición de sus combos.</p>
+  </header>
+
+  @if (error()) {
+    <p class="feedback feedback-error" role="alert">{{ error() }}</p>
+  }
+
+  @if (mensaje()) {
+    <p class="feedback feedback-success" role="status">{{ mensaje() }}</p>
+  }
+
+  <nav class="actions" aria-label="Acciones de productos">
+    <button type="button" class="primary-button" (click)="mostrarAltaProducto()">
+      Crear producto
+    </button>
+    <button type="button" class="primary-button" (click)="mostrarAltaCombo()">
+      Crear combo
+    </button>
+    <button type="button" class="secondary-button" (click)="mostrarEdicion()">
+      {{ editar() ? 'Ocultar catálogo' : 'Editar catálogo' }}
+    </button>
+  </nav>
+
+  @if (crear()) {
+    <form class="product-form" [formGroup]="formProducto" (ngSubmit)="crearProducto()">
+      <h2>Nuevo producto</h2>
+
+      <label>
+        Nombre
+        <input type="text" formControlName="nombre" placeholder="Ej.: Pochoclo mediano" />
+      </label>
+
+      <label>
+        Categoría
+        <select formControlName="categoria">
+          <option value="" disabled>Elegí una categoría</option>
+          <option value="Pochoclos">Pochoclos</option>
+          <option value="Gaseosas">Gaseosas</option>
+          <option value="Snacks">Snacks</option>
+        </select>
+      </label>
+
+      <label>
+        Precio
+        <input type="number" min="0" step="0.01" formControlName="precio" />
+      </label>
+
+      <div class="form-actions">
+        <button type="submit" class="primary-button" [disabled]="guardando() || formProducto.invalid">
+          {{ guardando() ? 'Guardando…' : 'Crear producto' }}
+        </button>
+        <button type="button" class="secondary-button" [disabled]="guardando()" (click)="cancelarCreacion()">
+          Cancelar
+        </button>
+      </div>
+    </form>
+  }
+
+  @if (crearComboVisible()) {
+    <form class="product-form combo-form" [formGroup]="formCombo" (ngSubmit)="guardarCombo()">
+      <h2>Nuevo combo</h2>
+
+      <label>
+        Nombre
+        <input type="text" formControlName="nombre" placeholder="Ej.: Combo 1" />
+      </label>
+
+      <section class="component-editor" formArrayName="componentes" aria-label="Productos que incluye el combo">
+        <div class="component-heading">
+          <div>
+            <h3>Productos incluidos</h3>
+            <p>Elegí productos individuales y la cantidad de cada uno.</p>
+          </div>
+          <button type="button" class="secondary-button" (click)="agregarComponente()">
+            Agregar producto
+          </button>
+        </div>
+
+        @for (componente of componentesCombo.controls; track $index; let i = $index) {
+          <div class="component-row" [formGroupName]="i">
+            <label>
+              Producto
+              <select formControlName="productoId">
+                <option value="" disabled>Elegí un producto</option>
+                @for (producto of productosIndividuales(); track producto.id) {
+                  <option [value]="producto.id">{{ producto.nombre }}</option>
+                }
+              </select>
+            </label>
+
+            <label>
+              Cantidad
+              <input type="number" min="1" step="1" formControlName="cantidad" />
+            </label>
+
+            <button
+              type="button"
+              class="danger-button remove-component"
+              [disabled]="componentesCombo.length === 1"
+              [attr.aria-label]="'Quitar producto ' + (i + 1)"
+              (click)="quitarComponente(i)"
+            >
+              Quitar
+            </button>
+          </div>
+        }
+      </section>
+
+      <div class="suggested-price">
+        <span>Precio sugerido con 10 % de descuento</span>
+        <strong>{{ precioSugeridoCombo() | currency: 'ARS' }}</strong>
+        <button type="button" class="secondary-button" (click)="usarPrecioSugerido()">
+          Usar precio sugerido
+        </button>
+      </div>
+
+      <label>
+        Precio del combo
+        <input type="number" min="0" step="0.01" formControlName="precio" />
+      </label>
+
+      <div class="form-actions">
+        <button type="submit" class="primary-button" [disabled]="guardando() || formCombo.invalid">
+          {{ guardando() ? 'Guardando…' : 'Crear combo' }}
+        </button>
+        <button type="button" class="secondary-button" [disabled]="guardando()" (click)="cancelarCreacion()">
+          Cancelar
+        </button>
+      </div>
+    </form>
+  }
+
+  @if (editar()) {
+    <section class="catalog" aria-labelledby="catalog-title">
+      <div class="catalog-heading">
+        <div>
+          <span class="section-kicker">CATÁLOGO</span>
+          <h2 id="catalog-title">Productos disponibles</h2>
+        </div>
+        <span>{{ productos().length }} elementos</span>
+      </div>
+
+      @if (productos().length === 0) {
+        <p class="empty-state">Todavía no hay productos cargados.</p>
+      } @else {
+        <div class="product-list">
+          @for (p of productos(); track p.id) {
+            <article class="product-card" [class.editing]="productoEditable() === p.id">
+              @if (productoEditable() !== p.id) {
+                <div class="product-visual" [attr.data-category]="p.categoria">
+                  @if (esCombo(p)) {
+                    <div class="combo-art" aria-label="Ilustración de combo de Candy Bar">
+                      <span aria-hidden="true">🍿</span>
+                      <span aria-hidden="true">🥤</span>
+                      <span aria-hidden="true">🍪</span>
+                    </div>
+                    <span class="visual-caption">Combo de Candy Bar</span>
+                  } @else {
+                    <span class="product-emoji" aria-hidden="true">
+                      @if (p.categoria === 'Pochoclos') {
+                        🍿
+                      } @else if (p.categoria === 'Gaseosas') {
+                        🥤
+                      } @else {
+                        🍪
+                      }
+                    </span>
+                    <span class="visual-caption">{{ p.categoria }}</span>
+                  }
+                </div>
+
+                <div class="product-info">
+                  <div class="product-title-row">
+                    <div>
+                      <span class="product-category" [class.combo-category]="esCombo(p)">
+                        {{ p.categoria }}
+                      </span>
+                      <h3>{{ p.nombre }}</h3>
+                    </div>
+                    <span class="product-status" [class.inactive]="!p.activo">
+                      {{ p.activo ? 'Activo' : 'Inactivo' }}
+                    </span>
+                  </div>
+
+                  <div class="product-card-footer">
+                    <strong class="product-price">{{ p.precio | currency: 'ARS' }}</strong>
+                    <button type="button" class="secondary-button" (click)="iniciarEdicion(p)">
+                      Editar
+                    </button>
+                  </div>
+                </div>
+              } @else if (esCombo(p)) {
+                <form class="inline-form" [formGroup]="formCombo" (ngSubmit)="guardarCombo()">
+                  <h3>Editar {{ p.nombre }}</h3>
+                  <label>
+                    Nombre del combo
+                    <input type="text" formControlName="nombre" />
+                  </label>
+
+                  <section class="component-editor" formArrayName="componentes">
+                    <div class="component-heading">
+                      <div>
+                        <h3>Productos incluidos</h3>
+                        <p>Solo se permiten productos individuales.</p>
+                      </div>
+                      <button type="button" class="secondary-button" (click)="agregarComponente()">
+                        Agregar producto
+                      </button>
+                    </div>
+
+                    @for (componente of componentesCombo.controls; track $index; let i = $index) {
+                      <div class="component-row" [formGroupName]="i">
+                        <label>
+                          Producto
+                          <select formControlName="productoId">
+                            <option value="" disabled>Elegí un producto</option>
+                            @for (producto of productosIndividuales(); track producto.id) {
+                              <option [value]="producto.id">{{ producto.nombre }}</option>
+                            }
+                          </select>
+                        </label>
+                        <label>
+                          Cantidad
+                          <input type="number" min="1" step="1" formControlName="cantidad" />
+                        </label>
+                        <button
+                          type="button"
+                          class="danger-button remove-component"
+                          [disabled]="componentesCombo.length === 1"
+                          (click)="quitarComponente(i)"
+                        >
+                          Quitar
+                        </button>
+                      </div>
+                    }
+                  </section>
+
+                  <div class="suggested-price">
+                    <span>Precio sugerido con 10 % de descuento</span>
+                    <strong>{{ precioSugeridoCombo() | currency: 'ARS' }}</strong>
+                    <button type="button" class="secondary-button" (click)="usarPrecioSugerido()">
+                      Usar precio sugerido
+                    </button>
+                  </div>
+
+                  <label>
+                    Precio del combo
+                    <input type="number" min="0" step="0.01" formControlName="precio" />
+                  </label>
+
+                  <div class="form-actions">
+                    <button type="submit" class="primary-button" [disabled]="guardando() || formCombo.invalid">
+                      {{ guardando() ? 'Guardando…' : 'Guardar cambios' }}
+                    </button>
+                    <button type="button" class="secondary-button" (click)="cancelarEdicion()">
+                      Cancelar
+                    </button>
+                  </div>
+                </form>
+              } @else {
+                <form class="inline-form" [formGroup]="formProducto" (ngSubmit)="modificarProducto()">
+                  <h3>Editar {{ p.nombre }}</h3>
+                  <label>
+                    Nombre
+                    <input type="text" formControlName="nombre" />
+                  </label>
+                  <label>
+                    Categoría
+                    <select formControlName="categoria">
+                      <option value="Pochoclos">Pochoclos</option>
+                      <option value="Gaseosas">Gaseosas</option>
+                      <option value="Snacks">Snacks</option>
+                    </select>
+                  </label>
+                  <label>
+                    Precio
+                    <input type="number" min="0" step="0.01" formControlName="precio" />
+                  </label>
+                  <div class="form-actions">
+                    <button type="submit" class="primary-button" [disabled]="guardando() || formProducto.invalid">
+                      {{ guardando() ? 'Guardando…' : 'Guardar cambios' }}
+                    </button>
+                    <button type="button" class="secondary-button" (click)="cancelarEdicion()">
+                      Cancelar
+                    </button>
+                  </div>
+                </form>
+              }
+            </article>
+          }
+        </div>
+      }
+    </section>
+  }
+</main>

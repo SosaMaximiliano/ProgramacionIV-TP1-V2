@@ -1,6 +1,8 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { VentaService } from '../../services/venta.service';
 import { CurrencyPipe } from '@angular/common';
+import { PuntosService } from '../../services/puntos.service';
+import { ResumenPuntos } from '../../models/puntos.model';
 
 //Crea un modelo auxiliar a partir de lo que recibe desde el método de VentaService
 type ComprasUsuario = Awaited<ReturnType<VentaService['obtenerMisCompras']>>;
@@ -20,11 +22,47 @@ export class MisComprasComponent implements OnInit {
   cancelandoId = signal<number | null>(null);
   compraPendienteCancelar = signal<ComprasUsuario[number] | null>(null);
   errorCancelacionModal = signal('');
+  resumenPuntos = signal<ResumenPuntos>({ saldo: 0, movimientos: [] });
+  cargandoPuntos = signal(true);
+  errorPuntos = signal('');
 
-  constructor(private ventaService: VentaService) {}
+  constructor(
+    private ventaService: VentaService,
+    private puntosService: PuntosService,
+  ) {}
 
   ngOnInit(): void {
     void this.cargarCompras();
+    void this.cargarPuntos();
+  }
+
+  private async cargarPuntos(): Promise<void> {
+    this.cargandoPuntos.set(true);
+    this.errorPuntos.set('');
+
+    try {
+      this.resumenPuntos.set(await this.puntosService.obtenerResumen());
+    } catch (error) {
+      console.error(error);
+      this.errorPuntos.set('No se pudieron cargar tus puntos.');
+    } finally {
+      this.cargandoPuntos.set(false);
+    }
+  }
+
+  puntosGanadosPorCompra(ventaId: number): number | null {
+    return (
+      this.resumenPuntos().movimientos.find(
+        (movimiento) => movimiento.ventaId === ventaId && movimiento.tipo === 'compra',
+      )?.puntos ?? null
+    );
+  }
+
+  puntosRevertidosPorCompra(ventaId: number): number {
+    const movimiento = this.resumenPuntos().movimientos.find(
+      (item) => item.ventaId === ventaId && item.tipo === 'cancelacion',
+    );
+    return Math.abs(movimiento?.puntos ?? 0);
   }
 
   private async cargarCompras(): Promise<void> {
@@ -45,9 +83,14 @@ export class MisComprasComponent implements OnInit {
   puedeCancelar(venta: ComprasUsuario[number]): boolean {
     if (!venta.estaPagado || venta.estaCancelada || venta.entradas.length === 0) return false;
     const funcion = venta.entradas[0].funcion;
-    if (!funcion || venta.entradas.some((entrada) =>
-      entrada.funcion?.fecha !== funcion.fecha || entrada.funcion?.hora !== funcion.hora
-    )) return false;
+    if (
+      !funcion ||
+      venta.entradas.some(
+        (entrada) =>
+          entrada.funcion?.fecha !== funcion.fecha || entrada.funcion?.hora !== funcion.hora,
+      )
+    )
+      return false;
 
     // Las funciones del sistema se interpretan en horario de Argentina (UTC-3).
     const inicio = new Date(`${funcion.fecha}T${funcion.hora}-03:00`).getTime();
@@ -82,6 +125,7 @@ export class MisComprasComponent implements OnInit {
       );
       this.compraPendienteCancelar.set(null);
       this.misCompras.set(await this.ventaService.obtenerMisCompras());
+      await this.cargarPuntos();
     } catch (error) {
       console.error(error);
       this.errorCancelacionModal.set(

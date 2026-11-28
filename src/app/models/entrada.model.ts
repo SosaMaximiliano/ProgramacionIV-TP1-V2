@@ -16,6 +16,7 @@ export interface Entrada {
     idioma: string;
     pelicula: { nombre: string; imagen: string } | null;
   } | null;
+  codigo: string;
 }
 
 export interface EntradaDesdeSupabase {
@@ -25,6 +26,7 @@ export interface EntradaDesdeSupabase {
   precio: number;
   funcion_id: number;
   estado_entrada: EstadoEntrada;
+  codigo_validacion: string;
   funcion: {
     fecha: string;
     hora: string;

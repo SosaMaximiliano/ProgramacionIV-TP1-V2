@@ -29,7 +29,10 @@ export type CompraVista = Pick<
   'id' | 'fechaVenta' | 'precioFinal' | 'estaPagado' | 'estaCancelada'
 > & {
   importeAcreditable: number;
-  entradas: (Pick<Entrada, 'id' | 'fila' | 'asiento' | 'precio' | 'funcionId' | 'estadoEntrada'> & {
+  entradas: (Pick<
+    Entrada,
+    'id' | 'fila' | 'asiento' | 'precio' | 'funcionId' | 'estadoEntrada' | 'codigo'
+  > & {
     funcion: {
       fecha: string;
       hora: string;
@@ -57,4 +60,7 @@ export interface DatosCompra {
   total: number;
   productos: ProductoCompra[];
   codigoCupon: string | null;
+  recompensa: RecompensaCanje | null;
 }
+
+export type RecompensaCanje = 'entrada_50' | 'entrada_100' | 'combo_30' | 'combo_50';

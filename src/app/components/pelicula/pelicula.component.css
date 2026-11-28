@@ -4,6 +4,7 @@
   border-radius: 16px;
   background: var(--cine-surface);
   box-shadow: 0 10px 28px rgb(0 0 0 / 18%);
+  cursor: pointer;
   transition:
     transform 180ms ease,
     border-color 180ms ease,
@@ -29,10 +30,10 @@
   object-fit: cover;
   transition: transform 250ms ease;
 }
-
+/* 
 .pelicula-container:hover .imagen-container img {
   transform: scale(1.035);
-}
+} */
 
 .estado {
   position: absolute;

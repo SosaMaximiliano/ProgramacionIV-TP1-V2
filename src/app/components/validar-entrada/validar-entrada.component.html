@@ -16,15 +16,14 @@
 
     <form class="lookup-form" (ngSubmit)="buscarEntrada()">
       <div class="lookup-field">
-        <label for="entrada-id">ID de entrada</label>
+        <label for="entrada-id">Código de entrada</label>
         <input
           id="entrada-id"
-          type="number"
+          type="text"
           name="inputId"
-          placeholder="Ej.: 1042"
-          min="1"
+          maxlength="8"
           required
-          [(ngModel)]="inputId"
+          [(ngModel)]="codigo"
           [disabled]="cargando()"
         />
       </div>
@@ -69,9 +68,7 @@
           <div class="movie-ticket-copy">
             <span class="section-kicker">PELÍCULA</span>
             <h3>{{ funcion.pelicula?.nombre ?? 'Película no disponible' }}</h3>
-            <p>
-              {{ funcion.fecha }} · {{ funcion.hora }} · Sala {{ funcion.salaId }}
-            </p>
+            <p>{{ funcion.fecha }} · {{ funcion.hora }} · Sala {{ funcion.salaId }}</p>
             <p>{{ funcion.proyeccion }} · {{ funcion.idioma }}</p>
           </div>
         </div>

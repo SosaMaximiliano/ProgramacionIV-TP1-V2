@@ -13,7 +13,7 @@ import { VentaService } from '../../services/venta.service';
   templateUrl: './validar-entrada.component.html',
 })
 export class ValidarEntradaComponent {
-  inputId = '';
+  codigo = '';
   entrada = signal<Entrada | null>(null);
   cargando = signal(false);
   mensaje = signal('');
@@ -27,13 +27,13 @@ export class ValidarEntradaComponent {
     this.cargando.set(true);
     this.mensaje.set('');
     this.entrada.set(null);
-    const id = +this.inputId;
+    const codigo = this.codigo;
 
     try {
-      this.entrada.set(await this.entradaService.obtenerUna(+id));
+      this.entrada.set(await this.entradaService.obtenerPorCodigo(codigo));
 
       if (this.entrada() === null) {
-        this.mensaje.set('No se encontró una entrada con ese ID.');
+        this.mensaje.set('No se encontró una entrada con ese código.');
       }
     } catch (error) {
       console.error(error);

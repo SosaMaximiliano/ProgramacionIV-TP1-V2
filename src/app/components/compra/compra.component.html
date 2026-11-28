@@ -2,14 +2,19 @@
   <header class="checkout-heading">
     <span class="section-kicker">TU NOCHE DE CINE</span>
     <h1>Revisá tu compra</h1>
-    <p>Confirmá los datos antes de continuar.</p>
+    <p>El detalle está organizado en tres pasos para que puedas revisar cada parte.</p>
   </header>
 
   @if (funcion && butacas.length > 0) {
     <div class="checkout-layout">
-      <section class="checkout-card">
-        <span class="section-kicker">FUNCIÓN</span>
-        <h2>{{ nombrePelicula || 'Película seleccionada' }}</h2>
+      <section class="checkout-card detail-card" aria-labelledby="detail-title">
+        <header class="card-heading">
+          <span class="step-number">01</span>
+          <div>
+            <span class="section-kicker">TU SELECCIÓN</span>
+            <h2 id="detail-title">{{ nombrePelicula || 'Película seleccionada' }}</h2>
+          </div>
+        </header>
 
         <div class="showtime-details">
           <div>
@@ -33,64 +38,119 @@
             <strong>{{ funcion.idioma === 'subtitulado' ? 'Subtitulado' : 'Castellano' }}</strong>
           </div>
         </div>
-      </section>
 
-      <section class="checkout-card">
-        <span class="section-kicker">ENTRADAS</span>
-        <h2>{{ butacas.length }} butacas seleccionadas</h2>
-
-        <ul class="ticket-list">
-          @for (butaca of butacas; track butaca.id) {
-            <li>
-              <div class="ticket-seat">
-                <span class="seat-badge" [class.vip]="butaca.tipo === 'vip'">
-                  {{ butaca.fila }}{{ butaca.numero }}
-                </span>
-                <span>Butaca {{ butaca.tipo }}</span>
-              </div>
-              <strong>{{ precioButaca(butaca) | currency: 'ARS' }}</strong>
-            </li>
-          }
-        </ul>
-
-        <div class="candy-box">
-          <button type="button" class="primary-action" routerLink="/candy-bar">
-            Agregar productos del Candy Bar
-          </button>
-          <ul>
-            @for (item of carritoService.carrito(); track item.producto.id) {
+        <div class="detail-subsection">
+          <div class="subsection-heading">
+            <h3>Butacas</h3>
+            <span>{{ butacas.length }} seleccionadas</span>
+          </div>
+          <ul class="ticket-list">
+            @for (butaca of butacas; track butaca.id) {
               <li>
-                <span>{{ item.producto.nombre }}</span>
-                <span>Cantidad: {{ item.cantidad }}</span>
-                <span>
-                  {{ subtotalProducto(item.producto.precio, item.cantidad) | currency: 'ARS' }}
-                </span>
+                <div class="ticket-seat">
+                  <span class="seat-badge" [class.vip]="butaca.tipo === 'vip'">
+                    {{ butaca.fila }}{{ butaca.numero }}
+                  </span>
+                  <span>Butaca {{ butaca.tipo }}</span>
+                </div>
+                <strong>{{ precioButaca(butaca) | currency: 'ARS' }}</strong>
               </li>
             }
           </ul>
         </div>
 
-        <div class="checkout-total">
-          <span>Subtotal</span>
+        <div class="candy-box">
+          <div class="subsection-heading">
+            <div>
+              <span class="section-kicker">CANDY BAR</span>
+              <h3>Productos para tu función</h3>
+            </div>
+            <button type="button" class="secondary-action" routerLink="/candy-bar">
+              {{ carritoService.carrito().length > 0 ? 'Editar' : 'Agregar productos' }}
+            </button>
+          </div>
+
+          @if (carritoService.carrito().length > 0) {
+            <ul class="candy-list">
+              @for (item of carritoService.carrito(); track item.producto.id) {
+                <li>
+                  <span>{{ item.producto.nombre }} <small>× {{ item.cantidad }}</small></span>
+                  <strong>
+                    {{ subtotalProducto(item.producto.precio, item.cantidad) | currency: 'ARS' }}
+                  </strong>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="candy-empty">No agregaste productos del Candy Bar.</p>
+          }
+        </div>
+      </section>
+
+      <section class="checkout-card discount-card" aria-labelledby="discount-title">
+        <header class="card-heading">
+          <span class="step-number">02</span>
+          <div>
+            <span class="section-kicker">BENEFICIOS</span>
+            <h2 id="discount-title">Descuentos y puntos</h2>
+          </div>
+        </header>
+
+        <div class="subtotal-row">
+          <span>Subtotal de la compra</span>
           <strong>{{ totalCompra() | currency: 'ARS' }}</strong>
         </div>
 
-        @if (esUsuarioRegistrado()) {
-          <div class="checkout-coupon">
-            <label for="codigo-cupon">¿Tenés un cupón de descuento...?</label>
+        <div class="discount-list">
+          @if (descuentoPrimeraCompra() > 0) {
+            <div class="discount-row">
+              <span><i class="discount-mark">✓</i> Primera compra · {{ descuentoPrimeraCompra() }} %</span>
+              <strong>−{{ importeDescuentoPrimeraCompra() | currency: 'ARS' }}</strong>
+            </div>
+          }
 
-            <div>
+          @if (descuentoMayoresDe50() > 0) {
+            <div class="discount-row">
+              <span><i class="discount-mark">✓</i> Mayores de 50 · {{ descuentoMayoresDe50() }} %</span>
+              <strong>−{{ importeDescuentoMayoresDe50() | currency: 'ARS' }}</strong>
+            </div>
+          }
+
+          @if (cuponAplicado(); as cupon) {
+            <div class="discount-row">
+              <span><i class="discount-mark">✓</i> Cupón {{ cupon.codigo }} · {{ cupon.porcentaje }} %</span>
+              <strong>−{{ importeDescuentoCupon() | currency: 'ARS' }}</strong>
+            </div>
+          }
+
+          @if (recompensaSeleccionada()) {
+            <div class="discount-row reward-applied">
+              <span><i class="discount-mark">★</i> Canje de puntos</span>
+              <strong>−{{ importeDescuentoRecompensa() | currency: 'ARS' }}</strong>
+            </div>
+          }
+        </div>
+
+        @if (esUsuarioRegistrado()) {
+          <div class="coupon-panel">
+            <div class="coupon-heading">
+              <span class="coupon-icon" aria-hidden="true">%</span>
+              <div>
+                <h3>¿Tenés un cupón?</h3>
+                <p>Ingresá el código para aplicar el beneficio.</p>
+              </div>
+            </div>
+
+            <div class="coupon-entry">
               <input
                 id="codigo-cupon"
                 type="text"
-                //input y value son propiedades del objeto input de html.
-                //Por cada letra que escribo se ejecuta el evento input
+                placeholder="Ej.: CINE10"
+                autocomplete="off"
                 (input)="actualizarCodigoCupon($event)"
-                //Cada letra que se recibe se pasa a codigoCupon
                 [value]="codigoCupon()"
                 [disabled]="validandoCupon() || cuponAplicado() !== null"
               />
-
               @if (!cuponAplicado()) {
                 <button
                   type="button"
@@ -100,120 +160,158 @@
                   {{ validandoCupon() ? 'Validando…' : 'Aplicar' }}
                 </button>
               } @else {
-                <button type="button" (click)="quitarCupon()">Quitar</button>
+                <button type="button" class="coupon-remove" (click)="quitarCupon()">Quitar</button>
               }
             </div>
 
             @if (errorCupon()) {
-              <p role="alert">{{ errorCupon() }}</p>
+              <p class="inline-error" role="alert">{{ errorCupon() }}</p>
             }
-
             @if (cuponAplicado()) {
-              <p role="status">
-                Cupón {{ cuponAplicado()?.codigo }} aplicado: {{ cuponAplicado()?.porcentaje }} %
-              </p>
+              <p class="inline-success" role="status">Cupón aplicado correctamente.</p>
+            }
+          </div>
+
+          <div class="points-panel">
+            <div class="points-heading">
+              <div>
+                <h3>Canjear puntos</h3>
+                <p>Un canje por compra, aplicado a una entrada o un combo.</p>
+              </div>
+              <span class="points-balance">{{ saldoPuntos() }} pts</span>
+            </div>
+
+            <div class="reward-options">
+              @for (recompensa of recompensas; track recompensa) {
+                @if (
+                  recompensa.startsWith('entrada_') ||
+                  carritoService.carrito().some((item) => item.producto.categoria === 'Combo' && item.cantidad > 0)
+                ) {
+                  <button
+                    type="button"
+                    class="reward-option"
+                    [class.selected]="recompensaSeleccionada() === recompensa"
+                    [disabled]="!puedeCanjear(recompensa)"
+                    (click)="seleccionarRecompensa(recompensa)"
+                  >
+                    <span>
+                      {{
+                        recompensa === 'entrada_50'
+                          ? '50 % en una entrada'
+                          : recompensa === 'entrada_100'
+                            ? '100 % en una entrada'
+                            : recompensa === 'combo_30'
+                              ? '30 % en un combo'
+                              : '50 % en un combo'
+                      }}
+                    </span>
+                    <small>{{ puntosNecesarios(recompensa) }} puntos</small>
+                  </button>
+                }
+              }
+            </div>
+
+            @if (errorCanje()) {
+              <p class="inline-error" role="alert">{{ errorCanje() }}</p>
             }
           </div>
         }
+      </section>
 
-        @if (descuentoPrimeraCompra() > 0) {
-          <div class="checkout-total">
-            <span>Descuento de primera compra ({{ descuentoPrimeraCompra() }} %)</span>
-            <strong>-{{ importeDescuentoPrimeraCompra() | currency: 'ARS' }}</strong>
+      <section class="checkout-card payment-card" aria-labelledby="payment-title">
+        <header class="card-heading">
+          <span class="step-number">03</span>
+          <div>
+            <span class="section-kicker">ÚLTIMO PASO</span>
+            <h2 id="payment-title">Forma de pago</h2>
           </div>
-        }
-
-        @if (descuentoMayoresDe50() > 0) {
-          <div class="checkout-total">
-            <span>Descuento para mayores de 50 ({{ descuentoMayoresDe50() }} %)</span>
-            <strong>-{{ importeDescuentoMayoresDe50() | currency: 'ARS' }}</strong>
-          </div>
-        }
-
-        @if (cuponAplicado(); as cupon) {
-          <div class="checkout-total">
-            <span>Cupón {{ cupon.codigo }} ({{ cupon.porcentaje }} %)</span>
-            <strong>-{{ importeDescuentoCupon() | currency: 'ARS' }}</strong>
-          </div>
-        }
-
-        @if (creditoAplicado() > 0) {
-          <div class="checkout-total">
-            <span>Saldo a favor</span>
-            <strong>-{{ creditoAplicado() | currency: 'ARS' }}</strong>
-          </div>
-        }
-
-        <div class="checkout-total">
-          <span>Total a pagar</span>
-          <strong>{{ totalFinalPago() | currency: 'ARS' }}</strong>
-        </div>
+        </header>
 
         @if (!compraConfirmada()) {
           <fieldset class="payment-methods">
-            <legend>Método de pago de prueba</legend>
-            <button
-              type="button"
-              class="payment-option"
-              [class.selected]="metodoPago() === formasPago.Debito"
-              [disabled]="usarSaldo() && totalFinalPago() === 0"
-              (click)="seleccionarMetodoPago(formasPago.Debito)"
-            >
-              <span>Débito</span><small>Simulado</small>
-            </button>
-            <button
-              type="button"
-              class="payment-option"
-              [class.selected]="metodoPago() === formasPago.Credito"
-              [disabled]="usarSaldo() && totalFinalPago() === 0"
-              (click)="seleccionarMetodoPago(formasPago.Credito)"
-            >
-              <span>Crédito</span><small>Simulado</small>
-            </button>
-            <button
-              type="button"
-              class="payment-option"
-              [class.selected]="metodoPago() === formasPago.Efectivo"
-              [disabled]="usarSaldo() && totalFinalPago() === 0"
-              (click)="seleccionarMetodoPago(formasPago.Efectivo)"
-            >
-              <span>Efectivo</span><small>Simulado</small>
-            </button>
-            <button
-              type="button"
-              class="payment-option"
-              [class.selected]="metodoPago() === formasPago.Transferencia"
-              [disabled]="usarSaldo() && totalFinalPago() === 0"
-              (click)="seleccionarMetodoPago(formasPago.Transferencia)"
-            >
-              <span>Transferencia</span><small>Simulada</small>
-            </button>
+            <legend>Seleccioná cómo pagar</legend>
+            <div class="payment-options">
+              <button
+                type="button"
+                class="payment-option"
+                [class.selected]="metodoPago() === formasPago.Debito"
+                [disabled]="usarSaldo() && totalFinalPago() === 0"
+                (click)="seleccionarMetodoPago(formasPago.Debito)"
+              >
+                <span>Débito</span><small>Simulado</small>
+              </button>
+              <button
+                type="button"
+                class="payment-option"
+                [class.selected]="metodoPago() === formasPago.Credito"
+                [disabled]="usarSaldo() && totalFinalPago() === 0"
+                (click)="seleccionarMetodoPago(formasPago.Credito)"
+              >
+                <span>Crédito</span><small>Simulado</small>
+              </button>
+              <button
+                type="button"
+                class="payment-option"
+                [class.selected]="metodoPago() === formasPago.Efectivo"
+                [disabled]="usarSaldo() && totalFinalPago() === 0"
+                (click)="seleccionarMetodoPago(formasPago.Efectivo)"
+              >
+                <span>Efectivo</span><small>Simulado</small>
+              </button>
+              <button
+                type="button"
+                class="payment-option"
+                [class.selected]="metodoPago() === formasPago.Transferencia"
+                [disabled]="usarSaldo() && totalFinalPago() === 0"
+                (click)="seleccionarMetodoPago(formasPago.Transferencia)"
+              >
+                <span>Transferencia</span><small>Simulada</small>
+              </button>
+            </div>
 
             @if (saldoCredito() > 0) {
               <button
                 type="button"
-                class="payment-option"
+                class="credit-option"
                 [class.selected]="usarSaldo()"
                 [attr.aria-pressed]="usarSaldo()"
                 (click)="alternarUsoSaldo()"
               >
-                <span>Usar saldo disponible</span>
-                <small>{{ saldoCredito() | currency: 'ARS' }}</small>
+                <span>
+                  <strong>Usar crédito disponible</strong>
+                  <small>Podés combinarlo con otro medio si no cubre todo.</small>
+                </span>
+                <strong>{{ saldoCredito() | currency: 'ARS' }}</strong>
               </button>
             }
           </fieldset>
+        }
 
-          <p class="checkout-note">
-            La confirmación es de prueba: no se realiza ningún cobro real.
-          </p>
+        <div class="payment-summary">
+          <div>
+            <span>Total después de descuentos</span>
+            <strong>{{ totalConDescuento() | currency: 'ARS' }}</strong>
+          </div>
+          @if (creditoAplicado() > 0) {
+            <div>
+              <span>Crédito utilizado</span>
+              <strong>−{{ creditoAplicado() | currency: 'ARS' }}</strong>
+            </div>
+          }
+          <div class="payment-grand-total">
+            <span>Total a pagar</span>
+            <strong>{{ totalFinalPago() | currency: 'ARS' }}</strong>
+          </div>
+        </div>
 
+        @if (!compraConfirmada()) {
+          <p class="checkout-note">La confirmación es de prueba: no se realiza ningún cobro real.</p>
           @if (errorCompra()) {
             <p class="checkout-error" role="alert">{{ errorCompra() }}</p>
           }
-
           <button
             type="button"
-            class="primary-action"
+            class="primary-action confirm-action"
             [disabled]="procesando() || (totalFinalPago() > 0 && metodoPago() === null)"
             (click)="confirmarCompra()"
           >
@@ -223,50 +321,49 @@
             }
           </button>
         }
-        @if (mostrarModalQr()) {
-          <div class="modal-backdrop" (click)="cerrarModalQr()">
-            <section
-              class="modal"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="modal-titulo"
-              (click)="$event.stopPropagation()"
-            >
-              <h2 id="modal-titulo">¡Compra confirmada!</h2>
-              <p>Tus entradas se generaron correctamente.</p>
-
-              @if (qrImagen()) {
-                <img class="purchase-qr" [src]="qrImagen()" alt="Código QR de la compra" />
-                <p>Referencia de compra #{{ ventaId() }}</p>
-                <button
-                  type="button"
-                  class="primary-action download-ticket"
-                  [disabled]="descargandoPdf()"
-                  (click)="descargarComprobantePdf()"
-                >
-                  {{ descargandoPdf() ? 'Generando PDF…' : 'Descargar entrada en PDF' }}
-                </button>
-              } @else if (errorQr()) {
-                <p class="checkout-error" role="alert">{{ errorQr() }}</p>
-                <p class="checkout-error">
-                  No se puede descargar el comprobante hasta contar con el QR.
-                </p>
-              } @else {
-                <p>Generando el código QR…</p>
-              }
-
-              @if (errorPdf()) {
-                <p class="checkout-error" role="alert">{{ errorPdf() }}</p>
-              }
-
-              <button type="button" class="primary-action" (click)="cerrarModalQr()">
-                Volver al inicio
-              </button>
-            </section>
-          </div>
-        }
       </section>
     </div>
+
+    @if (mostrarModalQr()) {
+      <div class="modal-backdrop" (click)="cerrarModalQr()">
+        <section
+          class="modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-titulo"
+          (click)="$event.stopPropagation()"
+        >
+          <h2 id="modal-titulo">¡Compra confirmada!</h2>
+          <p>Tus entradas se generaron correctamente.</p>
+
+          @if (qrImagen()) {
+            <img class="purchase-qr" [src]="qrImagen()" alt="Código QR de la compra" />
+            <p>Referencia de compra #{{ ventaId() }}</p>
+            <button
+              type="button"
+              class="primary-action download-ticket"
+              [disabled]="descargandoPdf()"
+              (click)="descargarComprobantePdf()"
+            >
+              {{ descargandoPdf() ? 'Generando PDF…' : 'Descargar entrada en PDF' }}
+            </button>
+          } @else if (errorQr()) {
+            <p class="checkout-error" role="alert">{{ errorQr() }}</p>
+            <p class="checkout-error">No se puede descargar el comprobante hasta contar con el QR.</p>
+          } @else {
+            <p>Generando el código QR…</p>
+          }
+
+          @if (errorPdf()) {
+            <p class="checkout-error" role="alert">{{ errorPdf() }}</p>
+          }
+
+          <button type="button" class="primary-action" (click)="cerrarModalQr()">
+            Volver al inicio
+          </button>
+        </section>
+      </div>
+    }
   } @else {
     <section class="checkout-card empty-state">
       <h2>No encontramos una selección</h2>

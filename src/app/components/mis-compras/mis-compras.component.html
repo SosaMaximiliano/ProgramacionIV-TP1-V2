@@ -3,7 +3,14 @@
     <span class="section-kicker">TU CUENTA</span>
     <h1>Mis compras</h1>
     <p>Consultá tus ventas y las entradas asociadas.</p>
-    <p class="credit-balance">Crédito disponible: <strong>{{ saldoCredito() | currency: 'ARS' }}</strong></p>
+    <p class="credit-balance">
+      Crédito disponible: <strong>{{ saldoCredito() | currency: 'ARS' }}</strong>
+    </p>
+    @if (!cargandoPuntos() && !errorPuntos()) {
+      <p class="points-balance">
+        Puntos disponibles: <strong>{{ resumenPuntos().saldo }}</strong>
+      </p>
+    }
   </header>
 
   @if (mensajeCancelacion()) {
@@ -49,6 +56,22 @@
             </div>
           </header>
 
+          <div class="purchase-points">
+            @if (puntosGanadosPorCompra(venta.id) !== null) {
+              <span>Puntos generados</span>
+              <strong>+{{ puntosGanadosPorCompra(venta.id) }}</strong>
+            } @else {
+              <span>Puntos generados</span>
+              <strong>—</strong>
+            }
+            @if (puntosRevertidosPorCompra(venta.id) > 0) {
+              <span class="points-reverted-label">Revertidos por cancelación</span>
+              <strong class="points-reverted-value">
+                −{{ puntosRevertidosPorCompra(venta.id) }}
+              </strong>
+            }
+          </div>
+
           @if (puedeCancelar(venta)) {
             <button
               class="cancel-purchase-button"
@@ -58,7 +81,10 @@
             >
               {{ cancelandoId() === venta.id ? 'Cancelando…' : 'Cancelar compra' }}
             </button>
-            <p class="cancellation-note">Podés cancelar hasta 2 horas antes de la función. El importe se convierte en crédito para futuras compras.</p>
+            <p class="cancellation-note">
+              Podés cancelar hasta 2 horas antes de la función. El importe se convierte en crédito
+              para futuras compras.
+            </p>
           }
 
           <div class="tickets-section">
@@ -71,7 +97,12 @@
                   <span class="seat-icon" aria-hidden="true">▦</span>
                   <div>
                     <strong>Fila {{ entrada.fila }}, asiento {{ entrada.asiento }}</strong>
-                  <span>{{ venta.estaCancelada ? 'Entrada cancelada' : 'Entrada emitida' }}</span>
+                    <span class="ticket-entry-status">
+                      {{ entrada.estadoEntrada }}
+                    </span>
+                    <span class="ticket-validation-code">
+                      Código de validación: <code>{{ entrada.codigo }}</code>
+                    </span>
                   </div>
                 </div>
 
@@ -111,7 +142,9 @@
           Se acreditarán <strong>{{ venta.importeAcreditable | currency: 'ARS' }}</strong>
           para futuras compras. No se reintegrará dinero.
         </p>
-        <p class="cancel-modal-note">Las entradas de esta compra quedarán canceladas y sus butacas se liberarán.</p>
+        <p class="cancel-modal-note">
+          Las entradas de esta compra quedarán canceladas y sus butacas se liberarán.
+        </p>
 
         @if (errorCancelacionModal()) {
           <p class="cancel-modal-error" role="alert">{{ errorCancelacionModal() }}</p>

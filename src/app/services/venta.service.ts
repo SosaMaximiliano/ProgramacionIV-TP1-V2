@@ -33,6 +33,7 @@ export class VentaService {
       p_usar_saldo: compra.usarSaldo,
       p_total: compra.total,
       p_codigo_cupon: compra.codigoCupon,
+      p_recompensa: compra.recompensa,
     });
 
     if (error) throw error;
@@ -88,6 +89,7 @@ export class VentaService {
         precio: entrada.precio,
         funcionId: entrada.funcion_id,
         estadoEntrada: entrada.estado_entrada,
+        codigo: entrada.codigo_validacion,
         funcion: entrada.funcion
           ? {
               fecha: entrada.funcion.fecha,

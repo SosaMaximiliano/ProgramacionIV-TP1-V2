@@ -1,20 +1,17 @@
-import { Service } from '@angular/core';
+import { Service, inject } from '@angular/core';
 import { Producto } from '../models/producto.model';
 import { getSupabaseClient } from './supabase-client';
+import { ProductosService } from './productos.service';
 
 @Service()
 export class CandyBarService {
+  private productoService = inject(ProductosService);
+
   async obtenerProductos() {
-    const supabase = await getSupabaseClient();
-    const { data, error } = await supabase.from('productos').select('*').order('id');
-    if (error) throw error;
-    return (data ?? []) as Producto[];
+    return this.productoService.obtenerProductos();
   }
 
   async obtenerPorId(id: string): Promise<Producto | null> {
-    const supabase = await getSupabaseClient();
-    const { data, error } = await supabase.from('productos').select('*').eq('id', id).maybeSingle();
-    if (error) throw error;
-    return data as Producto | null;
+    return this.productoService.obtenerPorId(id);
   }
 }
