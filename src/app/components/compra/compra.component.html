@@ -240,31 +240,45 @@
         </header>
 
         @if (!compraConfirmada()) {
-          <div class="guest-contact-fields">
-            @if (!esUsuarioRegistrado()) {
-              <label for="email-contacto">Correo para recibir el comprobante</label>
-              <input
-                id="email-contacto"
-                type="email"
-                autocomplete="email"
-                [value]="emailContacto()"
-                (input)="emailContacto.set($any($event.target).value)"
-                placeholder="tu-correo@ejemplo.com"
-                required
-              />
-            }
-
-            <label for="codigo-credito-invitado">Código de canje (opcional)</label>
-            <input
-              id="codigo-credito-invitado"
-              type="text"
-              maxlength="8"
-              [value]="codigoCreditoInvitado()"
-              (input)="codigoCreditoInvitado.set($any($event.target).value.toUpperCase())"
-              placeholder="Código de 8 caracteres"
-            />
-            <small>El código puede cubrir todo o parte del total.</small>
-          </div>
+          @if (!esUsuarioRegistrado()) {
+            <div class="guest-contact-fields">
+              <div class="guest-fields-heading">
+                <span class="guest-fields-icon" aria-hidden="true">✉</span>
+                <div>
+                  <strong>Compra como invitado</strong>
+                  <p>Usaremos este correo para el comprobante y avisos sobre la función.</p>
+                </div>
+              </div>
+              <label class="guest-field" for="email-contacto">
+                <span>Correo de contacto</span>
+                <small>Ingresá una dirección donde puedas consultar el comprobante.</small>
+                <input
+                  id="email-contacto"
+                  class="guest-input"
+                  type="email"
+                  autocomplete="email"
+                  [value]="emailContacto()"
+                  (input)="emailContacto.set($any($event.target).value)"
+                  placeholder="tu-correo@ejemplo.com"
+                  required
+                />
+              </label>
+              <label class="guest-field" for="codigo-credito-invitado">
+                <span>Código de canje <em>Opcional</em></span>
+                <small>Puede cubrir todo o parte del total de la compra.</small>
+                <input
+                  id="codigo-credito-invitado"
+                  class="guest-input guest-code-input"
+                  type="text"
+                  maxlength="8"
+                  autocomplete="off"
+                  [value]="codigoCreditoInvitado()"
+                  (input)="codigoCreditoInvitado.set($any($event.target).value.toUpperCase())"
+                  placeholder="Ej.: A1B2C3D4"
+                />
+              </label>
+            </div>
+          }
 
           <fieldset class="payment-methods">
             <legend>Seleccioná cómo pagar</legend>
@@ -354,7 +368,7 @@
             class="primary-action confirm-action"
             [disabled]="
               procesando() ||
-              (totalFinalPago() > 0 && metodoPago() === null && !codigoCreditoInvitado().trim())
+              (totalFinalPago() > 0 && metodoPago() === null && (esUsuarioRegistrado() || !codigoCreditoInvitado().trim()))
             "
             (click)="confirmarCompra()"
           >

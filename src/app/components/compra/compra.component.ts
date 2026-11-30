@@ -144,7 +144,9 @@ export class CompraComponent {
     if (!this.funcion || this.butacas.length === 0) return;
 
     const email = this.emailContacto().trim();
-    const codigoCanje = this.codigoCreditoInvitado().trim();
+    const codigoCanje = this.esUsuarioRegistrado()
+      ? ''
+      : this.codigoCreditoInvitado().trim();
 
     if (!this.esUsuarioRegistrado() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       this.errorCompra.set('Ingresá un correo válido para recibir el comprobante.');
@@ -152,7 +154,11 @@ export class CompraComponent {
     }
 
     if (this.totalFinalPago() > 0 && this.metodoPago() === null && !codigoCanje) {
-      this.errorCompra.set('Seleccioná un medio de pago o ingresá un código de canje.');
+      this.errorCompra.set(
+        this.esUsuarioRegistrado()
+          ? 'Seleccioná un medio de pago.'
+          : 'Seleccioná un medio de pago o ingresá un código de canje.',
+      );
       return;
     }
 
