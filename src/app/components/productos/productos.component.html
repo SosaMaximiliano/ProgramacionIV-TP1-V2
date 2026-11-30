@@ -186,6 +186,19 @@
                     </span>
                   </div>
 
+                  @if (esCombo(p)) {
+                    <div class="combo-ingredients">
+                      <span>Incluye</span>
+                      <ul>
+                        @for (componente of composicionCombos()[p.id] ?? []; track componente.productoId) {
+                          <li>{{ componente.cantidad }} × {{ componente.nombre }}</li>
+                        } @empty {
+                          <li>No hay productos asociados a este combo.</li>
+                        }
+                      </ul>
+                    </div>
+                  }
+
                   <div class="product-card-footer">
                     <strong class="product-price">{{ p.precio | currency: 'ARS' }}</strong>
                     <button type="button" class="secondary-button" (click)="iniciarEdicion(p)">

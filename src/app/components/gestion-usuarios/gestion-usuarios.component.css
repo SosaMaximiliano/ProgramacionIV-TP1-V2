@@ -1,0 +1,62 @@
+.users-page {
+  width: min(940px, calc(100% - 36px));
+  margin: 0 auto;
+  padding: 42px 0 72px;
+}
+
+.users-heading { margin-bottom: 24px; }
+.section-kicker { color: var(--cine-gold); font-size: 10px; font-weight: 700; letter-spacing: .16em; }
+.users-heading h1 { margin: 8px 0 6px; color: var(--cine-text); font-size: clamp(28px, 5vw, 38px); }
+.users-heading p { margin: 0; color: var(--cine-muted); font-size: 13px; }
+.users-list { display: grid; gap: 10px; }
+.user-row,
+.empty-state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 16px 18px;
+  border: 1px solid var(--cine-border);
+  border-radius: 13px;
+  background: var(--cine-surface);
+}
+.user-info { display: grid; gap: 5px; min-width: 0; }
+.user-info strong { color: var(--cine-text); font-size: 14px; }
+.user-info span { overflow-wrap: anywhere; color: var(--cine-muted); font-size: 12px; }
+.role-control { display: flex; align-items: center; gap: 9px; }
+.role-control label { color: var(--cine-muted); font-size: 12px; }
+.role-control select {
+  min-width: 142px;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid var(--cine-border);
+  border-radius: 8px;
+  background: var(--cine-background, #101114);
+  color: var(--cine-text);
+  font: inherit;
+  font-size: 12px;
+}
+.role-control button {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--cine-gold);
+  color: #17130b;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.role-control button:disabled { opacity: .5; cursor: not-allowed; }
+.empty-state { justify-content: center; color: var(--cine-muted); font-size: 13px; }
+.message { margin: 0 0 14px; font-size: 13px; }
+.error { color: #ffaaaa; }
+.success { color: #9de2b0; }
+
+@media (max-width: 650px) {
+  .users-page { width: calc(100% - 28px); padding-top: 30px; }
+  .user-row { align-items: stretch; flex-direction: column; gap: 14px; }
+  .role-control { flex-wrap: wrap; }
+  .role-control select { flex: 1; }
+}

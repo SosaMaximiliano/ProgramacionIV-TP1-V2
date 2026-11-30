@@ -191,6 +191,31 @@
   font-weight: 750;
 }
 
+.combo-includes {
+  padding: 9px 10px;
+  border: 1px solid rgba(242, 189, 85, 0.18);
+  border-radius: 8px;
+  background: rgba(242, 189, 85, 0.045);
+}
+
+.combo-includes > span {
+  color: var(--cine-gold-light);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.combo-includes ul {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  color: var(--cine-muted);
+  font-size: 11px;
+  list-style: none;
+}
+
 .quantity-control {
   display: grid;
   grid-template-columns: 34px minmax(34px, 1fr) 34px;

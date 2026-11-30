@@ -56,6 +56,9 @@
       </section>
 
       <aside class="order-panel">
+        @if (mensajeAcceso()) {
+          <p class="payment-error" role="alert">{{ mensajeAcceso() }}</p>
+        }
         <span class="section-kicker">RESUMEN</span>
         <!-- @if (edadMinima() > 0) {
           <section class="age-check">
@@ -153,6 +156,9 @@
 
         <span class="section-kicker">RESUMEN DE COMPRA</span>
         <h2 id="purchase-modal-title">{{ nombrePelicula || 'Tu función' }}</h2>
+        @if (esPreventaVigente()) {
+          <p class="presale-badge">PREVENTA · 10% de descuento en entradas</p>
+        }
 
         @if (funcion) {
           <p>Función: {{ funcion.fecha }} · {{ funcion.hora }}</p>

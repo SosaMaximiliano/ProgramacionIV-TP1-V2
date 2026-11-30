@@ -8,7 +8,7 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { ComponenteCombo, Producto } from '../../models/producto.model';
+import { ComponenteCombo, ComponenteComboDetalle, Producto } from '../../models/producto.model';
 import { ProductosService } from '../../services/productos.service';
 
 type ComponenteComboForm = FormGroup<{
@@ -24,6 +24,7 @@ type ComponenteComboForm = FormGroup<{
 })
 export class ProductosComponent {
   productos = signal<Producto[]>([]);
+  composicionCombos = signal<Record<string, ComponenteComboDetalle[]>>({});
   productoEditable = signal<string | null>(null);
   guardando = signal(false);
   crear = signal(false);
@@ -64,7 +65,28 @@ export class ProductosComponent {
 
   private async cargarProductos(): Promise<void> {
     try {
-      this.productos.set(await this.productosService.obtenerProductos());
+      const productos = await this.productosService.obtenerProductos();
+      this.productos.set(productos);
+
+      const combos = productos.filter((producto) => this.esCombo(producto));
+      const componentesPorCombo = await this.productosService.obtenerComponentesCombos(
+        combos.map((combo) => combo.id),
+      );
+      const productosPorId = new Map(
+        productos.map((producto) => [producto.id, producto] as const),
+      );
+
+      this.composicionCombos.set(
+        Object.fromEntries(
+          combos.map((combo) => [
+            combo.id,
+            (componentesPorCombo[combo.id] ?? []).map((componente) => ({
+              ...componente,
+              nombre: productosPorId.get(componente.productoId)?.nombre ?? 'Producto no disponible',
+            })),
+          ]),
+        ),
+      );
     } catch (error) {
       this.error.set(this.obtenerMensajeError(error, 'No se pudieron cargar los productos.'));
     }

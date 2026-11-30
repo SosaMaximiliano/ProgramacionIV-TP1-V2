@@ -44,4 +44,79 @@
       <p>No encontramos películas con esa búsqueda.</p>
     </div>
   }
+
+  <section class="suggestion-section" aria-labelledby="suggestion-title">
+    <div class="suggestion-heading">
+      <span class="section-kicker">TU IDEA PUEDE LLEGAR A LA PANTALLA</span>
+      <h2 id="suggestion-title">Proponé una película</h2>
+      <p>Contanos qué película te gustaría ver en nuestra cartelera.</p>
+    </div>
+
+    <div class="suggestion-content">
+      @if (errorPropuesta()) {
+        <p class="suggestion-message suggestion-error" role="alert">{{ errorPropuesta() }}</p>
+      }
+      @if (mensajePropuesta()) {
+        <p class="suggestion-message suggestion-success" role="status">{{ mensajePropuesta() }}</p>
+      }
+
+      @if (!esUsuarioRegistrado()) {
+        <div class="suggestion-login">
+          <p>Ingresá con tu cuenta para enviar una propuesta.</p>
+          <a routerLink="/login">Ingresar</a>
+        </div>
+      } @else if (cargandoPropuesta()) {
+        <p class="suggestion-status">Comprobando tus propuestas…</p>
+      } @else if (propuestaPendiente(); as pendiente) {
+        <div class="suggestion-pending">
+          <strong>Ya tenés una propuesta pendiente de revisión</strong>
+          <span>{{ pendiente.titulo }}</span>
+          <small>Cuando sea revisada vas a poder enviar otra.</small>
+        </div>
+      } @else {
+        <form class="suggestion-form" (ngSubmit)="enviarPropuesta()">
+        <label>
+          Título de la película
+          <input
+            type="text"
+            name="tituloPropuesta"
+            [(ngModel)]="propuesta.titulo"
+            maxlength="120"
+            required
+            placeholder="Ej.: El viaje de Chihiro"
+            [disabled]="enviandoPropuesta()"
+          />
+        </label>
+        <label>
+          Descripción
+          <textarea
+            name="descripcionPropuesta"
+            [(ngModel)]="propuesta.descripcion"
+            rows="3"
+            maxlength="1000"
+            required
+            placeholder="¿De qué trata?"
+            [disabled]="enviandoPropuesta()"
+          ></textarea>
+        </label>
+        <label>
+          ¿Por qué te gustaría verla en el cine?
+          <textarea
+            name="motivoPropuesta"
+            [(ngModel)]="propuesta.motivo"
+            rows="2"
+            maxlength="600"
+            required
+            placeholder="Contanos brevemente por qué la recomendás."
+            [disabled]="enviandoPropuesta()"
+          ></textarea>
+        </label>
+
+        <button type="submit" [disabled]="enviandoPropuesta()">
+          {{ enviandoPropuesta() ? 'Enviando…' : 'Enviar propuesta' }}
+        </button>
+        </form>
+      }
+    </div>
+  </section>
 </div>

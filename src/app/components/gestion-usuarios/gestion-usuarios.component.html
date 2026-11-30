@@ -1,0 +1,42 @@
+<main class="users-page">
+  <header class="users-heading">
+    <span class="section-kicker">ADMINISTRACIÓN</span>
+    <h1>Roles de usuarios</h1>
+    <p>Los usuarios se registran desde la pantalla de registro. Desde aquí podés asignarles un rol.</p>
+  </header>
+
+  @if (error()) { <p class="message error" role="alert">{{ error() }}</p> }
+  @if (mensaje()) { <p class="message success" role="status">{{ mensaje() }}</p> }
+
+  @if (cargando()) {
+    <section class="empty-state">Cargando usuarios…</section>
+  } @else if (usuarios().length === 0) {
+    <section class="empty-state">Todavía no hay usuarios registrados.</section>
+  } @else {
+    <section class="users-list" aria-label="Usuarios registrados">
+      @for (usuario of usuarios(); track usuario.id) {
+        <article class="user-row">
+          <div class="user-info">
+            <strong>{{ usuario.nombre }} {{ usuario.apellido }}</strong>
+            <span>{{ usuario.email }}</span>
+          </div>
+          <div class="role-control">
+            <label [for]="'rol-' + usuario.id">Rol</label>
+            <select [id]="'rol-' + usuario.id" [(ngModel)]="usuario.rolNuevo">
+              @for (rol of roles; track rol) {
+                <option [ngValue]="rol">{{ rol }}</option>
+              }
+            </select>
+            <button
+              type="button"
+              (click)="guardarRol(usuario)"
+              [disabled]="usuario.rolNuevo === usuario.rol || guardandoId() !== null"
+            >
+              {{ guardandoId() === usuario.id ? 'Guardando…' : 'Guardar rol' }}
+            </button>
+          </div>
+        </article>
+      }
+    </section>
+  }
+</main>

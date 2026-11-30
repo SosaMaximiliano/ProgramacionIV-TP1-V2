@@ -8,4 +8,6 @@ export interface Pelicula {
   clasificacionEdad: number;
   fechaEstreno: string;
   estaDisponible: boolean;
+  preventaDesde: string | null;
+  preventaHasta: string | null;
 }

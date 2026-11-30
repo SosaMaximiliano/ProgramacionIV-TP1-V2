@@ -26,9 +26,13 @@ export interface Venta {
 
 export type CompraVista = Pick<
   Venta,
-  'id' | 'fechaVenta' | 'precioFinal' | 'estaPagado' | 'estaCancelada'
+  'id' | 'fechaVenta' | 'precioFinal' | 'formaPago' | 'estaPagado' | 'estaCancelada'
 > & {
   importeAcreditable: number;
+  creditoUsado: number;
+  codigoRetiroCandy: string | null;
+  candyRetirado: boolean;
+  candyRetiradoEn: string | null;
   entradas: (Pick<
     Entrada,
     'id' | 'fila' | 'asiento' | 'precio' | 'funcionId' | 'estadoEntrada' | 'codigo'
@@ -41,6 +45,22 @@ export type CompraVista = Pick<
   })[];
   productos: ProductoCompraVista[];
 };
+
+export interface RetiroCandy {
+  ventaId: number;
+  codigo: string;
+  fechaVenta: string;
+  estaPagado: boolean;
+  estaCancelada: boolean;
+  retirado: boolean;
+  retiradoEn: string | null;
+  productos: {
+    nombre: string;
+    cantidad: number;
+    precioUnitario: number;
+    componentes: { nombre: string; cantidad: number }[];
+  }[];
+}
 
 export interface ProductoCompraVista {
   id: number;

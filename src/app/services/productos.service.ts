@@ -69,6 +69,29 @@ export class ProductosService {
     }));
   }
 
+  async obtenerComponentesCombos(comboIds: string[]): Promise<Record<string, ComponenteCombo[]>> {
+    if (comboIds.length === 0) return {};
+
+    const supabase = await getSupabaseClient();
+    const { data, error } = await supabase
+      .from('combo_componentes')
+      .select('combo_id, producto_id, cantidad')
+      .in('combo_id', comboIds)
+      .order('producto_id');
+
+    if (error) throw error;
+
+    return (data ?? []).reduce<Record<string, ComponenteCombo[]>>((porCombo, componente) => {
+      const combo = porCombo[componente.combo_id] ?? [];
+      combo.push({
+        productoId: componente.producto_id,
+        cantidad: Number(componente.cantidad),
+      });
+      porCombo[componente.combo_id] = combo;
+      return porCombo;
+    }, {});
+  }
+
   async crearCombo(combo: DatosCombo): Promise<string> {
     const supabase = await getSupabaseClient();
     const { data, error } = await supabase.rpc('crear_combo', {

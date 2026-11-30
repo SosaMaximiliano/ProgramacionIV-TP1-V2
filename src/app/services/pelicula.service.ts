@@ -23,6 +23,8 @@ export class PeliculaService {
       clasificacionEdad: pelicula.clasificacion_edad,
       fechaEstreno: pelicula.fecha_estreno,
       estaDisponible: pelicula.esta_disponible,
+      preventaDesde: pelicula.preventa_desde,
+      preventaHasta: pelicula.preventa_hasta,
     }));
   }
 
@@ -43,6 +45,8 @@ export class PeliculaService {
       clasificacionEdad: data.clasificacion_edad,
       fechaEstreno: data.fecha_estreno,
       estaDisponible: data.esta_disponible,
+      preventaDesde: data.preventa_desde,
+      preventaHasta: data.preventa_hasta,
     };
   }
 
@@ -58,6 +62,8 @@ export class PeliculaService {
       clasificacion_edad: pelicula.clasificacionEdad,
       fecha_estreno: pelicula.fechaEstreno,
       esta_disponible: pelicula.estaDisponible,
+      preventa_desde: pelicula.preventaDesde || null,
+      preventa_hasta: pelicula.preventaHasta || null,
     });
 
     if (error) throw error;
@@ -77,6 +83,8 @@ export class PeliculaService {
         clasificacion_edad: pelicula.clasificacionEdad,
         fecha_estreno: pelicula.fechaEstreno,
         esta_disponible: pelicula.estaDisponible,
+        preventa_desde: pelicula.preventaDesde || null,
+        preventa_hasta: pelicula.preventaHasta || null,
       })
       .eq('id', id);
 

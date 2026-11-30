@@ -45,6 +45,15 @@
                 <p class="purchase-movie">{{ funcion.pelicula?.nombre }}</p>
                 <p>{{ funcion.fecha }} · {{ funcion.hora }}</p>
               }
+              <p class="purchase-payment-method">
+                Medio de pago: <strong>{{ nombreFormaPago(venta.formaPago) }}</strong>
+              </p>
+              @if (venta.creditoUsado > 0) {
+                <p class="purchase-payment-method">
+                  Crédito utilizado:
+                  <strong>{{ venta.creditoUsado | currency: 'ARS' }}</strong>
+                </p>
+              }
             </div>
 
             <div class="purchase-total">
@@ -117,6 +126,15 @@
                   <div class="product-row">
                     <span>{{ producto.nombre }} × {{ producto.cantidad }}</span>
                     <strong>{{ producto.subtotal | currency: 'ARS' }}</strong>
+                  </div>
+                }
+                @if (venta.codigoRetiroCandy) {
+                  <div class="candy-withdrawal-info">
+                    <span>Código de retiro</span>
+                    <code>{{ venta.codigoRetiroCandy }}</code>
+                    <span class="candy-withdrawal-status">
+                      {{ venta.estaCancelada ? 'Compra cancelada' : venta.candyRetirado ? 'Productos retirados' : 'Pendiente de retiro' }}
+                    </span>
                   </div>
                 }
               </section>

@@ -12,6 +12,15 @@ import { getSupabaseClient } from '../../services/supabase-client';
 import { EntradaService } from '../../services/entrada.service';
 import { PuntosService } from '../../services/puntos.service';
 
+type EntradaConQr = {
+  id: number;
+  codigo: string;
+  fila: string;
+  asiento: number;
+  precio: number;
+  imagen: string;
+};
+
 @Component({
   imports: [CurrencyPipe, RouterLink],
   selector: 'app-compra-component',
@@ -31,7 +40,9 @@ export class CompraComponent {
   compraConfirmada = signal(false);
   mostrarModalQr = signal(false);
   ventaId = signal<number | null>(null);
-  qrImagen = signal('');
+  codigoRetiroCandy = signal<string | null>(null);
+  errorCodigoRetiroCandy = signal('');
+  entradasQr = signal<EntradaConQr[]>([]);
   errorQr = signal('');
   errorPdf = signal('');
   descargandoPdf = signal(false);
@@ -49,6 +60,8 @@ export class CompraComponent {
   saldoPuntos = signal(0);
   errorCanje = signal('');
   recompensas: RecompensaCanje[] = ['entrada_50', 'entrada_100', 'combo_30', 'combo_50'];
+  preventaDesde: string | null = null;
+  preventaHasta: string | null = null;
 
   constructor(
     private ventaService: VentaService,
@@ -63,6 +76,8 @@ export class CompraComponent {
         nombrePelicula?: string;
         butacas?: Butaca[];
         total?: number;
+        preventaDesde?: string | null;
+        preventaHasta?: string | null;
       };
     };
 
@@ -70,15 +85,32 @@ export class CompraComponent {
 
     this.funcion = datosCompra?.funcion;
     this.nombrePelicula = datosCompra?.nombrePelicula ?? '';
+    this.preventaDesde = datosCompra?.preventaDesde ?? null;
+    this.preventaHasta = datosCompra?.preventaHasta ?? null;
     this.butacas = datosCompra?.butacas ?? [];
     this.total = datosCompra?.total ?? 0;
+  }
+
+  private fechaActualArgentina(): string {
+    return new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'America/Argentina/Buenos_Aires',
+    }).format(new Date());
+  }
+
+  esPreventaVigente(): boolean {
+    if (!this.preventaDesde || !this.preventaHasta) return false;
+
+    const hoy = this.fechaActualArgentina();
+    return hoy >= this.preventaDesde && hoy <= this.preventaHasta;
   }
 
   precioButaca(butaca: Butaca): number {
     const RECARGO_VIP = 2000;
     const precioBase = this.funcion?.precioEntrada ?? 0;
+    const precioNormal = butaca.tipo === 'vip' ? precioBase + RECARGO_VIP : precioBase;
+    const precio = this.esPreventaVigente() ? precioNormal * 0.9 : precioNormal;
 
-    return butaca.tipo === 'vip' ? precioBase + RECARGO_VIP : precioBase;
+    return Math.round(precio * 100) / 100;
   }
 
   alternarUsoSaldo(): void {
@@ -130,35 +162,50 @@ export class CompraComponent {
       this.compraConfirmada.set(true);
       this.mostrarModalQr.set(true);
 
+      if (this.carritoService.carrito().length > 0) {
+        try {
+          const codigo = await this.ventaService.obtenerCodigoRetiroCandy(ventaId);
+          if (!codigo) throw new Error('La base de datos no generó el código de retiro.');
+          this.codigoRetiroCandy.set(codigo);
+        } catch (error) {
+          console.error('No se pudo obtener el código de retiro del Candy Bar', error);
+          this.errorCodigoRetiroCandy.set(
+            'La compra quedó confirmada, pero no pudimos cargar el código de retiro del Candy Bar.',
+          );
+        }
+      }
+
       try {
-        const contenidoQr = JSON.stringify({
-          ventaId,
-          pelicula: this.nombrePelicula,
-          funcion: {
-            fecha: this.funcion?.fecha,
-            hora: this.funcion?.hora,
-            sala: this.funcion?.salaId,
-          },
-          butacas: this.butacas.map((butaca) => ({
-            fila: butaca.fila,
-            asiento: butaca.numero,
-            precio: this.precioButaca(butaca),
-          })),
-          productos: this.carritoService.carrito().map((item) => ({
-            nombre: item.producto.nombre,
-            cantidad: item.cantidad,
-            precioUnitario: item.producto.precio,
-          })),
-          total: this.totalFinalPago(),
-        });
+        const entradas = await this.entradaService.obtenerCodigosPorVenta(ventaId);
 
-        const imagen = await QRCode.toDataURL(contenidoQr, {
-          width: 220,
-          margin: 2,
-          errorCorrectionLevel: 'M',
-        });
+        if (entradas.length !== this.butacas.length) {
+          throw new Error('La cantidad de códigos no coincide con las entradas compradas.');
+        }
 
-        this.qrImagen.set(imagen);
+        const entradasConQr = await Promise.all(
+          entradas.map(async (entrada) => {
+            const butaca = this.butacas.find(
+              (item) => item.fila === entrada.fila && item.numero === entrada.asiento,
+            );
+
+            if (!butaca) {
+              throw new Error(`No se encontró la butaca ${entrada.fila}${entrada.asiento}.`);
+            }
+
+            return {
+              ...entrada,
+              precio: this.precioButaca(butaca),
+              // El contenido del QR es únicamente el código de validación de esta entrada.
+              imagen: await QRCode.toDataURL(entrada.codigo, {
+                width: 220,
+                margin: 2,
+                errorCorrectionLevel: 'M',
+              }),
+            };
+          }),
+        );
+
+        this.entradasQr.set(entradasConQr);
       } catch (errorQr) {
         console.error('No se pudo generar el QR', errorQr);
         this.errorQr.set('La compra quedó registrada, pero no se pudo generar el código QR.');
@@ -179,8 +226,8 @@ export class CompraComponent {
 
   async descargarComprobantePdf(): Promise<void> {
     if (!this.ventaId() || !this.funcion) return;
-    if (!this.qrImagen()) {
-      this.errorPdf.set('El comprobante requiere el código QR, que no pudo generarse.');
+    if (this.entradasQr().length === 0) {
+      this.errorPdf.set('El comprobante requiere los códigos QR de las entradas.');
       return;
     }
 
@@ -230,10 +277,6 @@ export class CompraComponent {
       pdf.text(`Compra #${this.ventaId()}`, margenIzquierdo, 38);
       pdf.text(`Emitido: ${new Date().toLocaleString('es-AR')}`, margenIzquierdo, 44);
 
-      if (this.qrImagen()) {
-        pdf.addImage(this.qrImagen(), 'PNG', 154, 5, 40, 40);
-      }
-
       y = 60;
       pdf.setFontSize(12);
       agregarLinea('FUNCIÓN', { negrita: true });
@@ -263,15 +306,31 @@ export class CompraComponent {
             this.subtotalProducto(item.producto.precio, item.cantidad),
           );
         }
+        if (this.codigoRetiroCandy()) {
+          agregarLinea(`Código de retiro: ${this.codigoRetiroCandy()}`, { negrita: true });
+        }
       }
 
-      const entradas = await this.entradaService.obtenerCodigosPorVenta(this.ventaId());
-      console.log(entradas);
+      y += 3;
+      agregarLinea('CÓDIGOS QR DE ENTRADA', { negrita: true });
+      for (const entrada of this.entradasQr()) {
+        if (y > 245) {
+          pdf.addPage();
+          y = 20;
+        }
 
-      if (entradas.length > 0) {
-        entradas.forEach((e) => {
-          agregarLinea(`Entrada: ${e.codigo}`, { negrita: true });
-        });
+        pdf.setDrawColor(218, 220, 224);
+        pdf.roundedRect(margenIzquierdo, y - 5, 174, 39, 3, 3);
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(11);
+        pdf.setTextColor(38, 42, 50);
+        pdf.text(`Entrada · Fila ${entrada.fila}, asiento ${entrada.asiento}`, 23, y + 3);
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(10);
+        pdf.text(`Código: ${entrada.codigo}`, 23, y + 12);
+        pdf.text(`Precio: ${this.formatearMoneda(entrada.precio)}`, 23, y + 21);
+        pdf.addImage(entrada.imagen, 'PNG', 153, y - 3, 34, 34);
+        y += 42;
       }
 
       y += 3;

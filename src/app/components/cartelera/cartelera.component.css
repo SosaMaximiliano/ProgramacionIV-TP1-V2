@@ -116,10 +116,75 @@
   margin-top: 10px;
 }
 
+.suggestion-section {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.8fr) minmax(0, 1.2fr);
+  gap: 22px;
+  width: min(920px, calc(100% - 48px));
+  margin: 0 auto 56px;
+  padding: 22px;
+  border: 1px solid var(--cine-border);
+  border-radius: 16px;
+  background: var(--cine-surface);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 12%);
+}
+
+.suggestion-heading h2 { margin: 8px 0 7px; color: var(--cine-text); font-size: 22px; }
+.suggestion-content { display: grid; align-content: start; gap: 12px; }
+.suggestion-heading p,
+.suggestion-login p,
+.suggestion-status { margin: 0; color: var(--cine-muted); font-size: 12px; line-height: 1.55; }
+.suggestion-form { display: grid; gap: 12px; }
+.suggestion-form label { display: grid; gap: 6px; color: var(--cine-text); font-size: 11px; font-weight: 650; }
+.suggestion-form input,
+.suggestion-form textarea {
+  width: 100%;
+  padding: 10px 11px;
+  border: 1px solid var(--cine-border);
+  border-radius: 9px;
+  background: var(--cine-surface-raised);
+  color: var(--cine-text);
+  font: inherit;
+  font-size: 12px;
+  resize: vertical;
+}
+.suggestion-form input:focus,
+.suggestion-form textarea:focus { border-color: var(--cine-gold); outline: 0; }
+.suggestion-form input::placeholder,
+.suggestion-form textarea::placeholder { color: var(--cine-muted); opacity: .75; }
+.suggestion-form button,
+.suggestion-login a {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--cine-gold);
+  color: #17130b;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+  text-decoration: none;
+  cursor: pointer;
+}
+.suggestion-form button:disabled { opacity: .55; cursor: wait; }
+.suggestion-login { display: grid; justify-items: start; align-content: center; gap: 12px; }
+.suggestion-pending { display: grid; align-content: center; gap: 8px; padding: 14px; border: 1px solid var(--cine-border); border-radius: 10px; background: var(--cine-surface-raised); }
+.suggestion-pending strong { color: var(--cine-text); font-size: 13px; }
+.suggestion-pending span { color: var(--cine-gold-light); font-size: 13px; }
+.suggestion-pending small { color: var(--cine-muted); font-size: 11px; }
+.suggestion-message { margin: 0; font-size: 12px; }
+.suggestion-error { color: #ffaaaa; }
+.suggestion-success { color: #9de2b0; }
+
 @media (max-width: 600px) {
   .catalog-header,
   .busqueda,
-  .peliculas-grid {
+  .peliculas-grid,
+  .suggestion-section {
     width: calc(100% - 32px);
   }
 
@@ -137,4 +202,6 @@
   .busqueda select {
     width: 100%;
   }
+
+  .suggestion-section { grid-template-columns: 1fr; gap: 16px; padding: 17px; }
 }

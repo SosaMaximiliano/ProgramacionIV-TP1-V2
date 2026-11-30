@@ -336,9 +336,27 @@
           <h2 id="modal-titulo">¡Compra confirmada!</h2>
           <p>Tus entradas se generaron correctamente.</p>
 
-          @if (qrImagen()) {
-            <img class="purchase-qr" [src]="qrImagen()" alt="Código QR de la compra" />
-            <p>Referencia de compra #{{ ventaId() }}</p>
+          @if (entradasQr().length > 0) {
+            <section class="ticket-qr-list" aria-label="Entradas generadas">
+              @for (entrada of entradasQr(); track entrada.id) {
+                <article class="ticket-qr-card">
+                  <img
+                    class="purchase-qr"
+                    [src]="entrada.imagen"
+                    [alt]="'Código QR de la entrada ' + entrada.codigo"
+                  />
+                  <div class="ticket-qr-details">
+                    <span class="section-kicker">{{ nombrePelicula }}</span>
+                    <h3>Fila {{ entrada.fila }} · Butaca {{ entrada.asiento }}</h3>
+                    @if (funcion) {
+                      <p>{{ funcion.fecha }} · {{ funcion.hora }} · Sala {{ funcion.salaId }}</p>
+                    }
+                    <p class="ticket-code">Código: {{ entrada.codigo }}</p>
+                    <p>Entrada: {{ entrada.precio | currency: 'ARS' }}</p>
+                  </div>
+                </article>
+              }
+            </section>
             <button
               type="button"
               class="primary-action download-ticket"
@@ -349,9 +367,24 @@
             </button>
           } @else if (errorQr()) {
             <p class="checkout-error" role="alert">{{ errorQr() }}</p>
-            <p class="checkout-error">No se puede descargar el comprobante hasta contar con el QR.</p>
+            <p class="checkout-error">No se puede descargar el comprobante hasta contar con los QR de las entradas.</p>
           } @else {
             <p>Generando el código QR…</p>
+          }
+
+          <p>Referencia de compra #{{ ventaId() }}</p>
+          @if (carritoService.carrito().length > 0) {
+            <section class="candy-withdrawal-code" aria-label="Código de retiro del Candy Bar">
+              <strong>Retiro de Candy Bar</strong>
+              @if (codigoRetiroCandy()) {
+                <p>Mostrá este código al retirar tus productos:</p>
+                <code>{{ codigoRetiroCandy() }}</code>
+              } @else if (errorCodigoRetiroCandy()) {
+                <p class="checkout-error" role="alert">{{ errorCodigoRetiroCandy() }}</p>
+              } @else {
+                <p>Buscando el código de retiro…</p>
+              }
+            </section>
           }
 
           @if (errorPdf()) {

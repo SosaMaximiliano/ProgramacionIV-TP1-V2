@@ -27,3 +27,7 @@ export interface ComponenteCombo {
   productoId: string;
   cantidad: number;
 }
+
+export interface ComponenteComboDetalle extends ComponenteCombo {
+  nombre: string;
+}

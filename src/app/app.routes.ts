@@ -87,9 +87,23 @@ export const routes: Routes = [
     canActivate: [administradorGuard],
   },
   {
+    path: 'admin/usuarios',
+    loadComponent: () =>
+      import('./components/gestion-usuarios/gestion-usuarios.component').then(
+        (m) => m.GestionUsuariosComponent,
+      ),
+    canActivate: [administradorGuard],
+  },
+  {
     path: 'admin/productos',
     loadComponent: () =>
       import('./components/productos/productos.component').then((m) => m.ProductosComponent),
+    canActivate: [administradorGuard],
+  },
+  {
+    path: 'admin/propuestas',
+    loadComponent: () =>
+      import('./components/propuestas/propuestas.component').then((m) => m.PropuestasComponent),
     canActivate: [administradorGuard],
   },
   {

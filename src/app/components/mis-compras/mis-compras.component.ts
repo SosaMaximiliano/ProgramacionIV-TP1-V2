@@ -3,6 +3,7 @@ import { VentaService } from '../../services/venta.service';
 import { CurrencyPipe } from '@angular/common';
 import { PuntosService } from '../../services/puntos.service';
 import { ResumenPuntos } from '../../models/puntos.model';
+import { FormaPago } from '../../models/venta.model';
 
 //Crea un modelo auxiliar a partir de lo que recibe desde el método de VentaService
 type ComprasUsuario = Awaited<ReturnType<VentaService['obtenerMisCompras']>>;
@@ -63,6 +64,23 @@ export class MisComprasComponent implements OnInit {
       (item) => item.ventaId === ventaId && item.tipo === 'cancelacion',
     );
     return Math.abs(movimiento?.puntos ?? 0);
+  }
+
+  nombreFormaPago(formaPago: FormaPago): string {
+    switch (formaPago) {
+      case FormaPago.Efectivo:
+        return 'Efectivo';
+      case FormaPago.Debito:
+        return 'Tarjeta de débito';
+      case FormaPago.Credito:
+        return 'Tarjeta de crédito';
+      case FormaPago.Transferencia:
+        return 'Transferencia';
+      case FormaPago.Saldo:
+        return 'Crédito disponible';
+      default:
+        return 'Otro medio de pago';
+    }
   }
 
   private async cargarCompras(): Promise<void> {

@@ -1,0 +1,78 @@
+<main class="proposals-page">
+  <header class="proposals-heading">
+    <span class="section-kicker">ADMINISTRACIÓN</span>
+    <h1>Propuestas de películas</h1>
+    <p>Revisá las ideas enviadas por los clientes y actualizá su estado.</p>
+  </header>
+
+  @if (error()) {
+    <p class="proposals-message error" role="alert">{{ error() }}</p>
+  }
+  @if (mensaje()) {
+    <p class="proposals-message success" role="status">{{ mensaje() }}</p>
+  }
+
+  @if (cargando()) {
+    <section class="proposals-empty">Cargando propuestas…</section>
+  } @else if (propuestas().length === 0) {
+    <section class="proposals-empty">
+      <strong>Todavía no hay propuestas</strong>
+      <span>Cuando los clientes envíen una, aparecerá en esta sección.</span>
+    </section>
+  } @else {
+    <section class="proposals-list" aria-label="Propuestas recibidas">
+      @for (propuesta of propuestas(); track propuesta.id) {
+        <article class="proposal-card">
+          <header class="proposal-card-heading">
+            <div>
+              <span class="proposal-date">Recibida el {{ fechaLegible(propuesta.creadoEn) }}</span>
+              <h2>{{ propuesta.titulo }}</h2>
+            </div>
+            <span
+              class="proposal-status"
+              [class.pending]="propuesta.estado === 'pendiente'"
+              [class.accepted]="propuesta.estado === 'aceptada'"
+              [class.rejected]="propuesta.estado === 'rechazada'"
+            >
+              {{ propuesta.estado }}
+            </span>
+          </header>
+
+          <div class="proposal-content">
+            <section>
+              <h3>Descripción</h3>
+              <p>{{ propuesta.descripcion }}</p>
+            </section>
+            <section>
+              <h3>Motivo de la propuesta</h3>
+              <p>{{ propuesta.motivo }}</p>
+            </section>
+          </div>
+
+          <footer class="proposal-actions">
+            <label [for]="'estado-' + propuesta.id">Cambiar estado</label>
+            <select
+              [id]="'estado-' + propuesta.id"
+              [(ngModel)]="propuesta.estadoNuevo"
+              [ngModelOptions]="{ standalone: true }"
+              [disabled]="guardandoId() !== null"
+            >
+              @for (estado of estados; track estado) {
+                <option [ngValue]="estado">
+                  {{ estado === 'pendiente' ? 'Pendiente' : estado === 'aceptada' ? 'Aceptada' : 'Rechazada' }}
+                </option>
+              }
+            </select>
+            <button
+              type="button"
+              (click)="guardarEstado(propuesta)"
+              [disabled]="propuesta.estadoNuevo === propuesta.estado || guardandoId() !== null"
+            >
+              {{ guardandoId() === propuesta.id ? 'Guardando…' : 'Guardar estado' }}
+            </button>
+          </footer>
+        </article>
+      }
+    </section>
+  }
+</main>

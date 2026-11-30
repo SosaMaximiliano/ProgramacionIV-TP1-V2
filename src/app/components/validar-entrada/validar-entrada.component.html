@@ -9,14 +9,14 @@
     <div class="panel-heading">
       <div class="panel-icon" aria-hidden="true">⌕</div>
       <div>
-        <h2 id="lookup-title">Buscar entrada</h2>
-        <p>La validación sólo puede realizarse una vez.</p>
+          <h2 id="lookup-title">Buscar entrada o retiro</h2>
+          <p>El código puede corresponder a una entrada o a una compra de Candy Bar.</p>
       </div>
     </div>
 
     <form class="lookup-form" (ngSubmit)="buscarEntrada()">
       <div class="lookup-field">
-        <label for="entrada-id">Código de entrada</label>
+        <label for="entrada-id">Código de validación</label>
         <input
           id="entrada-id"
           type="text"
@@ -28,7 +28,7 @@
         />
       </div>
       <button class="search-button" type="submit" [disabled]="cargando()">
-        {{ cargando() ? 'Buscando…' : 'Buscar entrada' }}
+        {{ cargando() ? 'Buscando…' : 'Buscar código' }}
       </button>
     </form>
 
@@ -110,6 +110,51 @@
           {{ cargando() ? 'Validando…' : 'Validar ingreso' }}
         </button>
       </div>
+    </section>
+  } @else if (retiroCandy(); as retiro) {
+    <section class="ticket-panel candy-withdrawal-panel" aria-labelledby="candy-title">
+      <div class="ticket-heading">
+        <div>
+          <span class="section-kicker">RETIRO DE CANDY BAR</span>
+          <h2 id="candy-title">Compra #{{ retiro.ventaId }}</h2>
+        </div>
+        <span
+          class="status-badge"
+          [class.status-issued]="retiro.estaPagado && !retiro.estaCancelada && !retiro.retirado"
+          [class.status-used]="retiro.retirado"
+          [class.status-cancelled]="retiro.estaCancelada || !retiro.estaPagado"
+        >
+          {{ retiro.retirado ? 'retirado' : retiro.estaCancelada ? 'cancelado' : retiro.estaPagado ? 'pendiente' : 'no pagado' }}
+        </span>
+      </div>
+
+      <p class="candy-code-line">Código: <code>{{ retiro.codigo }}</code></p>
+      <div class="candy-product-list">
+        @for (producto of retiro.productos; track $index) {
+          <div class="candy-product-card">
+            <div class="candy-product-row">
+              <span>{{ producto.nombre }} × {{ producto.cantidad }}</span>
+              <strong>{{ producto.precioUnitario * producto.cantidad | currency: 'ARS' }}</strong>
+            </div>
+            @if (producto.componentes.length > 0) {
+              <ul class="combo-components">
+                @for (componente of producto.componentes; track $index) {
+                  <li>{{ componente.nombre }} × {{ componente.cantidad }}</li>
+                }
+              </ul>
+            }
+          </div>
+        }
+      </div>
+
+      @if (retiro.estaPagado && !retiro.estaCancelada && !retiro.retirado) {
+        <div class="ticket-actions">
+          <p>Confirmá la entrega para invalidar este código.</p>
+          <button class="validate-button" type="button" (click)="retirarCandy()" [disabled]="cargando()">
+            {{ cargando() ? 'Registrando…' : 'Registrar retiro' }}
+          </button>
+        </div>
+      }
     </section>
   } @else if (cargando()) {
     <div class="loading-panel" role="status" aria-live="polite">

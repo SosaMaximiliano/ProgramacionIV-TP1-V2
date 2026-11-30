@@ -1,5 +1,5 @@
 import { Service, inject } from '@angular/core';
-import { FormaPago, CompraVista, Venta } from '../models/venta.model';
+import { FormaPago, CompraVista, RetiroCandy, Venta } from '../models/venta.model';
 import { getSupabaseClient } from './supabase-client';
 import { Cupon } from '../models/cupon.model';
 import { Butaca } from '../models/butaca.model';
@@ -78,6 +78,11 @@ export class VentaService {
       id: venta.id,
       fechaVenta: venta.fecha_venta,
       precioFinal: venta.precio_final,
+      formaPago: venta.forma_pago as FormaPago,
+      creditoUsado: Number(venta.credito_usado ?? 0),
+      codigoRetiroCandy: venta.codigo_retiro_candy ?? null,
+      candyRetirado: Boolean(venta.candy_retirado),
+      candyRetiradoEn: venta.candy_retirado_en ?? null,
       importeAcreditable: Number(venta.subtotal) - Number(venta.descuento_importe ?? 0),
       estaPagado: venta.esta_pagado,
       estaCancelada: venta.esta_cancelada,
@@ -109,6 +114,70 @@ export class VentaService {
         subtotal: Number(detalle.cantidad) * Number(detalle.precio_unitario),
       })),
     }));
+  }
+
+  async obtenerCodigoRetiroCandy(ventaId: number): Promise<string | null> {
+    const supabase = await getSupabaseClient();
+    const { data, error } = await supabase
+      .from('ventas')
+      .select('codigo_retiro_candy')
+      .eq('id', ventaId)
+      .maybeSingle();
+    if (error) throw error;
+    return data?.codigo_retiro_candy ?? null;
+  }
+
+  async obtenerRetiroCandy(codigo: string): Promise<RetiroCandy | null> {
+    const supabase = await getSupabaseClient();
+    const { data, error } = await supabase.rpc('obtener_retiro_candy', {
+      p_codigo: codigo.trim().toUpperCase(),
+    });
+    if (error) throw error;
+    if (!data) return null;
+
+    const retiro = data as {
+      venta_id: number;
+      codigo: string;
+      fecha_venta: string;
+      esta_pagado: boolean;
+      esta_cancelada: boolean;
+      retirado: boolean;
+      retirado_en: string | null;
+      productos: {
+        nombre: string;
+        cantidad: number;
+        precio_unitario: number;
+        componentes: { nombre: string; cantidad: number }[] | null;
+      }[] | null;
+    };
+
+    return {
+      ventaId: retiro.venta_id,
+      codigo: retiro.codigo,
+      fechaVenta: retiro.fecha_venta,
+      estaPagado: retiro.esta_pagado,
+      estaCancelada: retiro.esta_cancelada,
+      retirado: retiro.retirado,
+      retiradoEn: retiro.retirado_en,
+      productos: (retiro.productos ?? []).map((producto) => ({
+        nombre: producto.nombre,
+        cantidad: Number(producto.cantidad),
+        precioUnitario: Number(producto.precio_unitario),
+        componentes: (producto.componentes ?? []).map((componente) => ({
+          nombre: componente.nombre,
+          cantidad: Number(componente.cantidad),
+        })),
+      })),
+    };
+  }
+
+  async validarRetiroCandy(codigo: string): Promise<number> {
+    const supabase = await getSupabaseClient();
+    const { data, error } = await supabase.rpc('validar_retiro_candy', {
+      p_codigo: codigo.trim().toUpperCase(),
+    });
+    if (error) throw error;
+    return Number(data);
   }
 
   async cancelarCompra(

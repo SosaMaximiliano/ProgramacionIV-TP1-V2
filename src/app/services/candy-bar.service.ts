@@ -14,4 +14,8 @@ export class CandyBarService {
   async obtenerPorId(id: string): Promise<Producto | null> {
     return this.productoService.obtenerPorId(id);
   }
+
+  async obtenerComponentesCombos(comboIds: string[]) {
+    return this.productoService.obtenerComponentesCombos(comboIds);
+  }
 }

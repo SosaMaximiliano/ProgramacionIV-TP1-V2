@@ -1,7 +1,7 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { CurrencyPipe, Location } from '@angular/common';
 import { CandyBarService } from '../../services/candy-bar.service';
-import { Producto } from '../../models/producto.model';
+import { ComponenteComboDetalle, Producto } from '../../models/producto.model';
 import { CarritoService } from '../../services/carrito.service';
 
 @Component({
@@ -12,6 +12,7 @@ import { CarritoService } from '../../services/carrito.service';
 })
 export class CandyBarComponent implements OnInit {
   productos = signal<Producto[]>([]);
+  composicionCombos = signal<Record<string, ComponenteComboDetalle[]>>({});
   cargando = signal(true);
   errorCarga = signal('');
 
@@ -30,7 +31,28 @@ export class CandyBarComponent implements OnInit {
     this.errorCarga.set('');
 
     try {
-      this.productos.set(await this.candyBarService.obtenerProductos());
+      const productos = await this.candyBarService.obtenerProductos();
+      this.productos.set(productos);
+
+      const combos = productos.filter((producto) => producto.categoria.toLowerCase() === 'combo');
+      const componentesPorCombo = await this.candyBarService.obtenerComponentesCombos(
+        combos.map((combo) => combo.id),
+      );
+      const productosPorId = new Map(
+        productos.map((producto) => [producto.id, producto] as const),
+      );
+
+      this.composicionCombos.set(
+        Object.fromEntries(
+          combos.map((combo) => [
+            combo.id,
+            (componentesPorCombo[combo.id] ?? []).map((componente) => ({
+              ...componente,
+              nombre: productosPorId.get(componente.productoId)?.nombre ?? 'Producto no disponible',
+            })),
+          ]),
+        ),
+      );
     } catch (error) {
       console.error(error);
       this.errorCarga.set('No se pudieron cargar los productos. Intentá de nuevo más tarde.');

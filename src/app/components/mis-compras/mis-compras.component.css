@@ -91,6 +91,17 @@
   font-size: 20px;
 }
 
+.purchase-payment-method {
+  margin: 6px 0 0;
+  color: var(--cine-muted);
+  font-size: 12px;
+}
+
+.purchase-payment-method strong {
+  color: var(--cine-text);
+  font-weight: 650;
+}
+
 .purchase-total {
   display: grid;
   gap: 4px;
@@ -351,6 +362,22 @@
   font-size: 12px;
   white-space: nowrap;
 }
+
+.candy-withdrawal-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--cine-border);
+  border-radius: 9px;
+  background: var(--cine-surface-raised);
+  color: var(--cine-muted);
+  font-size: 11px;
+}
+.candy-withdrawal-info code { color: var(--cine-gold-light); font-size: 13px; font-weight: 800; letter-spacing: .12em; }
+.candy-withdrawal-status { margin-left: auto; }
 
 .purchases-message {
   display: grid;

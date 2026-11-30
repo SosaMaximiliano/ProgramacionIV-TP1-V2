@@ -1,6 +1,6 @@
 import { PeliculaService } from './../../services/pelicula.service';
 import { SupabaseService } from './../../services/supabase.service';
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, signal, OnDestroy } from '@angular/core';
 import { Butaca, FilaButacas } from '../../models/butaca.model';
 import { ButacaService } from '../../services/butaca.service';
 import { ButacaFuncionService } from '../../services/butaca-funcion.service';
@@ -12,13 +12,14 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { CurrencyPipe } from '@angular/common';
 import { ValidacionesService } from '../../services/validaciones.service';
 import { ReactiveFormsModule, FormGroup, FormControl, Validators } from '@angular/forms';
+import { getSupabaseClient } from '../../services/supabase-client';
 @Component({
   imports: [CurrencyPipe, ReactiveFormsModule],
   selector: 'app-seleccionar-butacas-component',
   styleUrl: './seleccionar-butacas.component.css',
   templateUrl: './seleccionar-butacas.component.html',
 })
-export class SeleccionarButacasComponent {
+export class SeleccionarButacasComponent implements OnDestroy {
   funcionId!: number;
   funcion?: Funcion;
   filasButacas = signal<FilaButacas[]>([]);
@@ -27,6 +28,8 @@ export class SeleccionarButacasComponent {
   butacasSeleccionadas = signal<Butaca[]>([]);
   peliculaId!: number;
   nombrePelicula: string | undefined = '';
+  preventaDesde: string | null = null;
+  preventaHasta: string | null = null;
   errorCarga = '';
   mostrarResumen = signal(false);
   mostrarModalEdad = signal(false);
@@ -39,6 +42,11 @@ export class SeleccionarButacasComponent {
   formularioEdad = new FormGroup({
     fechaNacimiento: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
   });
+  private canalEntradas: ReturnType<
+    Awaited<ReturnType<typeof getSupabaseClient>>['channel']
+  > | null = null;
+
+  private supabaseRealtime?: Awaited<ReturnType<typeof getSupabaseClient>>;
 
   constructor(
     private route: ActivatedRoute,
@@ -52,11 +60,26 @@ export class SeleccionarButacasComponent {
     private validacionesService: ValidacionesService,
   ) {}
 
+  private fechaActualArgentina(): string {
+    return new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'America/Argentina/Buenos_Aires',
+    }).format(new Date());
+  }
+
+  esPreventaVigente(): boolean {
+    if (!this.preventaDesde || !this.preventaHasta) return false;
+
+    const hoy = this.fechaActualArgentina();
+    return hoy >= this.preventaDesde && hoy <= this.preventaHasta;
+  }
+
   precioButaca(butaca: Butaca): number {
     const RECARGO_VIP = 2000;
     const precioBase = this.funcion?.precioEntrada ?? 0;
+    const precioNormal = butaca.tipo === 'vip' ? precioBase + RECARGO_VIP : precioBase;
+    const precio = this.esPreventaVigente() ? precioNormal * 0.9 : precioNormal;
 
-    return butaca.tipo === 'vip' ? precioBase + RECARGO_VIP : precioBase;
+    return Math.round(precio * 100) / 100;
   }
 
   async ngOnInit(): Promise<void> {
@@ -68,6 +91,7 @@ export class SeleccionarButacasComponent {
 
     try {
       this.funcion = await this.funcionService.obtenerPorId(this.funcionId);
+      await this.suscribirCambiosDeOcupacion();
       if (!this.funcion) {
         this.errorCarga = 'No encontramos esa función.';
         return;
@@ -92,6 +116,8 @@ export class SeleccionarButacasComponent {
       );
 
       const pelicula = await this.peliculaService.obtenerPorId(this.peliculaId);
+      this.preventaDesde = pelicula?.preventaDesde ?? null;
+      this.preventaHasta = pelicula?.preventaHasta ?? null;
       this.nombrePelicula = pelicula?.nombre;
       this.edadMinima.set(pelicula?.clasificacionEdad ?? 0);
     } catch {
@@ -132,6 +158,8 @@ export class SeleccionarButacasComponent {
       nombrePelicula: this.nombrePelicula,
       butacas: this.butacasSeleccionadas(),
       total: this.totalSeleccionado(),
+      preventaDesde: this.preventaDesde,
+      preventaHasta: this.preventaHasta,
     };
   }
 
@@ -146,8 +174,40 @@ export class SeleccionarButacasComponent {
 
   //Envia los datos a compra
   async continuarCompra(): Promise<void> {
-    if (!this.funcion || this.butacasSeleccionadas().length === 0) return;
+    this.mensajeAcceso.set('');
 
+    if (!this.funcion || this.butacasSeleccionadas().length === 0) return;
+    const seleccionadasAntesDeConsultar = this.butacasSeleccionadas();
+
+    try {
+      const ocupadas = await this.butacaFuncionService.obtenerButacasOcupadas(
+        this.funcionId,
+        this.filasButacas(),
+      );
+
+      this.butacasOcupadas.set(ocupadas);
+
+      const butacasTomadas = seleccionadasAntesDeConsultar.filter((butaca) =>
+        ocupadas.includes(butaca.id),
+      );
+
+      if (butacasTomadas.length > 0) {
+        this.butacasSeleccionadas.update((seleccionadas) =>
+          seleccionadas.filter((butaca) => !ocupadas.includes(butaca.id)),
+        );
+
+        const nombres = butacasTomadas.map((butaca) => `${butaca.fila}${butaca.numero}`).join(', ');
+
+        this.mensajeAcceso.set(
+          `La butaca ${nombres} fue tomada por otra persona y se quitó de tu selección. Elegí otra para continuar.`,
+        );
+        return;
+      }
+    } catch (error) {
+      console.error('No se pudo verificar la ocupación antes de continuar:', error);
+      this.mensajeAcceso.set('No pudimos verificar las butacas. Intentá de nuevo.');
+      return;
+    }
     if (this.edadMinima() > 0) {
       const usuario = this.supabaseService.usuarioActual();
       const fechaNacimiento = usuario?.user_metadata?.['fecha_nacimiento'];
@@ -246,5 +306,58 @@ export class SeleccionarButacasComponent {
     if (!fechaNacimiento) return null;
 
     return this.validacionesService.requiereAcompanante(fechaNacimiento, edadMinima);
+  }
+
+  private async suscribirCambiosDeOcupacion(): Promise<void> {
+    const supabase = await getSupabaseClient();
+    this.supabaseRealtime = supabase;
+
+    this.canalEntradas = supabase
+      .channel(`ocupacion-funcion-${this.funcionId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'entradas',
+          filter: `funcion_id=eq.${this.funcionId}`,
+        },
+        async (payload) => {
+          try {
+            const ocupadas = await this.butacaFuncionService.obtenerButacasOcupadas(
+              this.funcionId,
+              this.filasButacas(),
+            );
+
+            this.butacasOcupadas.set(ocupadas);
+
+            const butacasTomadas = this.butacasSeleccionadas().filter((butaca) =>
+              ocupadas.includes(butaca.id),
+            );
+
+            if (butacasTomadas.length > 0) {
+              this.butacasSeleccionadas.update((seleccionadas) =>
+                seleccionadas.filter((butaca) => !ocupadas.includes(butaca.id)),
+              );
+
+              const nombres = butacasTomadas
+                .map((butaca) => `${butaca.fila}${butaca.numero}`)
+                .join(', ');
+
+              this.mensajeAcceso.set(
+                `La butaca ${nombres} fue tomada por otra persona y se quitó de tu selección.`,
+              );
+            }
+          } catch (error) {
+            console.error('No se pudo actualizar la ocupación de butacas:', error);
+          }
+        },
+      )
+      .subscribe();
+  }
+  async ngOnDestroy(): Promise<void> {
+    if (this.canalEntradas && this.supabaseRealtime) {
+      await this.supabaseRealtime.removeChannel(this.canalEntradas);
+    }
   }
 }

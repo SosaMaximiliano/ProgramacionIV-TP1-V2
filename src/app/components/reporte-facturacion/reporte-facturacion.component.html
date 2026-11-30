@@ -10,6 +10,10 @@
   } @else if (error()) {
     <section class="report-message report-error" role="alert">{{ error() }}</section>
   } @else {
+    <div class="report-actions">
+      <button type="button" (click)="exportarPdf()" [disabled]="filas().length === 0">Descargar PDF</button>
+      <button type="button" class="secondary" (click)="exportarCsv()" [disabled]="filas().length === 0">Exportar para Excel (CSV)</button>
+    </div>
     <section class="report-summary" aria-label="Totales del reporte">
       <article class="summary-card">
         <span>Facturación total</span>

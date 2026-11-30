@@ -29,6 +29,8 @@ export class GestionPeliculasComponent implements OnInit {
     clasificacionEdad: [0, [Validators.required, Validators.pattern(/^(0|13|18)$/)]],
     fechaEstreno: ['', Validators.required],
     estaDisponible: [true],
+    preventaDesde: this.fb.control<string | null>(null),
+    preventaHasta: this.fb.control<string | null>(null),
   });
 
   constructor(private peliculaService: PeliculaService) {}
@@ -65,6 +67,31 @@ export class GestionPeliculasComponent implements OnInit {
       const datos = this.formulario.getRawValue();
       const id = this.editandoId();
 
+      const { preventaDesde, preventaHasta, fechaEstreno } = datos;
+
+      const tieneInicio = !!preventaDesde;
+      const tieneFin = !!preventaHasta;
+
+      if (tieneInicio !== tieneFin) {
+        this.error.set('Completá ambas fechas de preventa o dejá las dos vacías.');
+        this.guardando.set(false);
+        return;
+      }
+
+      if (tieneInicio && tieneFin) {
+        if (preventaDesde! > preventaHasta!) {
+          this.error.set('El inicio de la preventa no puede ser posterior al fin.');
+          this.guardando.set(false);
+          return;
+        }
+
+        if (preventaHasta! > fechaEstreno) {
+          this.error.set('La preventa debe terminar antes o el día del estreno.');
+          this.guardando.set(false);
+          return;
+        }
+      }
+
       if (id === null) {
         await this.peliculaService.crear(datos);
         this.mensaje.set('La película se agregó correctamente.');
@@ -96,6 +123,8 @@ export class GestionPeliculasComponent implements OnInit {
       clasificacionEdad: pelicula.clasificacionEdad,
       fechaEstreno: pelicula.fechaEstreno,
       estaDisponible: pelicula.estaDisponible,
+      preventaDesde: pelicula.preventaDesde,
+      preventaHasta: pelicula.preventaHasta,
     });
   }
 
@@ -110,11 +139,15 @@ export class GestionPeliculasComponent implements OnInit {
       clasificacionEdad: 0,
       fechaEstreno: '',
       estaDisponible: true,
+      preventaDesde: null,
+      preventaHasta: null,
     });
   }
 
   async eliminarPelicula(pelicula: Pelicula): Promise<void> {
-    const confirmar = window.confirm(`¿Querés eliminar «${pelicula.nombre}»? Esta acción no se puede deshacer.`);
+    const confirmar = window.confirm(
+      `¿Querés eliminar «${pelicula.nombre}»? Esta acción no se puede deshacer.`,
+    );
     if (!confirmar) return;
 
     this.eliminandoId.set(pelicula.id);
@@ -128,7 +161,9 @@ export class GestionPeliculasComponent implements OnInit {
       this.mensaje.set(`Se eliminó «${pelicula.nombre}».`);
     } catch (error) {
       console.error(error);
-      this.error.set('No se pudo eliminar la película. Puede estar relacionada con funciones u otros registros.');
+      this.error.set(
+        'No se pudo eliminar la película. Puede estar relacionada con funciones u otros registros.',
+      );
     } finally {
       this.eliminandoId.set(null);
     }
