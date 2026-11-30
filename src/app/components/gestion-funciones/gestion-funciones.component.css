@@ -48,10 +48,23 @@
 .showtime-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 20px; padding: 16px; border: 1px solid var(--cine-border); border-radius: 12px; background: var(--cine-surface); }
 .showtime-row h3 { margin: 0 0 5px; font-size: 16px; }
 .showtime-row p { margin: 0; font-size: 13px; }
+.cancelled-tag { display: inline-block; margin-left: 7px; padding: 3px 7px; border: 1px solid rgb(228 84 84 / 40%); border-radius: 999px; color: #ff9b9b; font-size: 10px; font-weight: 700; vertical-align: middle; }
+.cancel-modal-backdrop { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; padding: 20px; background: rgb(0 0 0 / 72%); }
+.cancel-modal { width: min(560px, 100%); max-height: min(82vh, 760px); overflow: auto; padding: 24px; border: 1px solid var(--cine-border); border-radius: 16px; background: var(--cine-surface); box-shadow: 0 24px 70px rgb(0 0 0 / 45%); }
+.cancel-modal h2 { margin: 8px 0 12px; }
+.cancel-modal h3 { margin: 22px 0 10px; font-size: 14px; }
+.cancel-modal > p { color: var(--cine-muted); line-height: 1.55; }
+.voucher-list { display: grid; gap: 8px; margin-bottom: 18px; }
+.voucher-item { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--cine-border); border-radius: 10px; }
+.voucher-item span { overflow-wrap: anywhere; color: var(--cine-muted); font-size: 12px; }
+.voucher-item code { padding: 5px 8px; border-radius: 6px; background: #0d1118; color: var(--cine-gold); font-size: 15px; font-weight: 800; letter-spacing: .1em; }
+.voucher-item strong { white-space: nowrap; font-size: 12px; }
 
 @media (max-width: 650px) {
   .showtime-form { grid-template-columns: 1fr; padding: 18px; }
   .showtime-form h2, .room-assignment, .form-actions { grid-column: auto; }
   .showtime-row { grid-template-columns: 1fr auto; gap: 12px; }
   .row-actions { grid-column: 1 / -1; justify-content: flex-end; }
+  .voucher-item { grid-template-columns: 1fr auto; }
+  .voucher-item span { grid-column: 1 / -1; }
 }

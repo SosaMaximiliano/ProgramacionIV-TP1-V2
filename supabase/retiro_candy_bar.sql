@@ -108,6 +108,22 @@ begin
     'venta_id', v.id,
     'codigo', v.codigo_retiro_candy,
     'fecha_venta', v.fecha_venta,
+    'funcion_fecha', (
+      select f.fecha
+      from public.entradas as e
+      join public.funciones as f on f.id = e.funcion_id
+      where e.venta_id = v.id
+      order by e.id
+      limit 1
+    ),
+    'funcion_hora', (
+      select f.hora
+      from public.entradas as e
+      join public.funciones as f on f.id = e.funcion_id
+      where e.venta_id = v.id
+      order by e.id
+      limit 1
+    ),
     'esta_pagado', v.esta_pagado,
     'esta_cancelada', v.esta_cancelada,
     'retirado', v.candy_retirado,
@@ -154,6 +170,8 @@ declare
   v_pagado boolean;
   v_cancelada boolean;
   v_retirado boolean;
+  v_inicio_funcion timestamptz;
+  v_cantidad_funciones integer;
 begin
   if auth.uid() is null or not exists (
     select 1
@@ -185,6 +203,24 @@ begin
 
   if v_retirado then
     raise exception 'Los productos de esta compra ya fueron retirados.'
+      using errcode = '22023';
+  end if;
+
+  select
+    count(distinct f.id)::integer,
+    min((f.fecha + f.hora) at time zone 'America/Argentina/Buenos_Aires')
+  into v_cantidad_funciones, v_inicio_funcion
+  from public.entradas as e
+  join public.funciones as f on f.id = e.funcion_id
+  where e.venta_id = v_venta_id;
+
+  if v_cantidad_funciones <> 1 or v_inicio_funcion is null then
+    raise exception 'No se encontró la función asociada al retiro.'
+      using errcode = '22023';
+  end if;
+
+  if now() < v_inicio_funcion then
+    raise exception 'El Candy Bar se puede entregar a partir del comienzo de la función.'
       using errcode = '22023';
   end if;
 

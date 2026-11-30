@@ -24,6 +24,11 @@ export class ValidarEntradaComponent {
     private ventaService: VentaService,
   ) {}
 
+  horarioHabilitado(fecha: string, hora: string): boolean {
+    const inicioFuncion = Date.parse(`${fecha}T${hora.slice(0, 8)}-03:00`);
+    return Number.isFinite(inicioFuncion) && Date.now() >= inicioFuncion;
+  }
+
   async buscarEntrada() {
     this.cargando.set(true);
     this.mensaje.set('');
@@ -118,7 +123,11 @@ export class ValidarEntradaComponent {
       this.entrada.update((e) => (e ? { ...e, estadoEntrada: 'utilizada' } : null));
     } catch (error) {
       console.error(error);
-      this.mensaje.set('No se pudo validar la entrada.');
+      this.mensaje.set(
+        typeof error === 'object' && error !== null && 'message' in error
+          ? String(error.message)
+          : 'No se pudo validar la entrada.',
+      );
     } finally {
       this.cargando.set(false);
     }

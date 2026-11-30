@@ -94,7 +94,11 @@
       <div class="ticket-actions">
         <p>
           @if (entrada.estadoEntrada === 'emitida') {
-            La entrada está lista para validar.
+            @if (entrada.funcion && horarioHabilitado(entrada.funcion.fecha, entrada.funcion.hora)) {
+              La entrada está lista para validar.
+            } @else {
+              El ingreso se habilita al comenzar la función.
+            }
           } @else if (entrada.estadoEntrada === 'utilizada') {
             Esta entrada ya fue utilizada.
           } @else {
@@ -105,7 +109,7 @@
           class="validate-button"
           type="button"
           (click)="validarEntrada()"
-          [disabled]="cargando() || entrada.estadoEntrada !== 'emitida'"
+          [disabled]="cargando() || entrada.estadoEntrada !== 'emitida' || !entrada.funcion || !horarioHabilitado(entrada.funcion.fecha, entrada.funcion.hora)"
         >
           {{ cargando() ? 'Validando…' : 'Validar ingreso' }}
         </button>
@@ -149,8 +153,12 @@
 
       @if (retiro.estaPagado && !retiro.estaCancelada && !retiro.retirado) {
         <div class="ticket-actions">
-          <p>Confirmá la entrega para invalidar este código.</p>
-          <button class="validate-button" type="button" (click)="retirarCandy()" [disabled]="cargando()">
+          <p>
+            {{ horarioHabilitado(retiro.funcionFecha, retiro.funcionHora)
+              ? 'Confirmá la entrega para invalidar este código.'
+              : 'El retiro se habilita al comenzar la función.' }}
+          </p>
+          <button class="validate-button" type="button" (click)="retirarCandy()" [disabled]="cargando() || !horarioHabilitado(retiro.funcionFecha, retiro.funcionHora)">
             {{ cargando() ? 'Registrando…' : 'Registrar retiro' }}
           </button>
         </div>

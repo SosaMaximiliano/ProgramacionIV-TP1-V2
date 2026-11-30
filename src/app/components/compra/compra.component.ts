@@ -21,6 +21,13 @@ type EntradaConQr = {
   imagen: string;
 };
 
+type ResumenPagoComprobante = {
+  subtotal: number;
+  descuento: number;
+  creditoUsado: number;
+  totalPagado: number;
+};
+
 @Component({
   imports: [CurrencyPipe, RouterLink],
   selector: 'app-compra-component',
@@ -62,6 +69,11 @@ export class CompraComponent {
   recompensas: RecompensaCanje[] = ['entrada_50', 'entrada_100', 'combo_30', 'combo_50'];
   preventaDesde: string | null = null;
   preventaHasta: string | null = null;
+  emailContacto = signal('');
+  codigoCreditoInvitado = signal('');
+  resumenPagoComprobante = signal<ResumenPagoComprobante | null>(null);
+  cargandoResumenComprobante = signal(false);
+  errorResumenComprobante = signal('');
 
   constructor(
     private ventaService: VentaService,
@@ -131,8 +143,16 @@ export class CompraComponent {
   async confirmarCompra(): Promise<void> {
     if (!this.funcion || this.butacas.length === 0) return;
 
-    if (this.totalFinalPago() > 0 && this.metodoPago() === null) {
-      this.errorCompra.set('Seleccioná un medio para pagar el importe restante.');
+    const email = this.emailContacto().trim();
+    const codigoCanje = this.codigoCreditoInvitado().trim();
+
+    if (!this.esUsuarioRegistrado() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      this.errorCompra.set('Ingresá un correo válido para recibir el comprobante.');
+      return;
+    }
+
+    if (this.totalFinalPago() > 0 && this.metodoPago() === null && !codigoCanje) {
+      this.errorCompra.set('Seleccioná un medio de pago o ingresá un código de canje.');
       return;
     }
 
@@ -156,11 +176,38 @@ export class CompraComponent {
         })),
         codigoCupon: this.cuponAplicado()?.codigo ?? null,
         recompensa: this.recompensaSeleccionada(),
+        emailContacto: this.esUsuarioRegistrado() ? null : email,
+        codigoCreditoInvitado: codigoCanje || null,
       });
 
       this.ventaId.set(ventaId);
       this.compraConfirmada.set(true);
       this.mostrarModalQr.set(true);
+
+      this.cargandoResumenComprobante.set(true);
+      this.errorResumenComprobante.set('');
+      try {
+        const ventaRegistrada = await this.ventaService.obtenerUna(ventaId);
+        if (!ventaRegistrada) throw new Error('Supabase no devolvió el resumen de la venta.');
+        const subtotal = ventaRegistrada.subtotal;
+        const descuento = ventaRegistrada.descuentoImporte;
+        const creditoUsado = ventaRegistrada.creditoUsado;
+        this.resumenPagoComprobante.set({
+          subtotal,
+          descuento,
+          creditoUsado,
+          totalPagado: Math.max(0, subtotal - descuento - creditoUsado),
+        });
+      } catch (error) {
+        // La compra ya quedó confirmada; si no se puede consultar su resumen,
+        // evitamos emitir un PDF con importes estimados.
+        console.error('No se pudo cargar el resumen final de la venta', error);
+        this.errorResumenComprobante.set(
+          'La compra se confirmó, pero no pudimos cargar sus importes finales desde Supabase.',
+        );
+      } finally {
+        this.cargandoResumenComprobante.set(false);
+      }
 
       if (this.carritoService.carrito().length > 0) {
         try {
@@ -212,8 +259,14 @@ export class CompraComponent {
       }
     } catch (error) {
       console.error(error);
+      const detalle =
+        typeof error === 'object' && error !== null && 'message' in error
+          ? String(error.message)
+          : '';
+
       this.errorCompra.set(
-        'No se pudo registrar la compra. Revisá tu sesión y las restricciones de Supabase.',
+        detalle ||
+          'No se pudo registrar la compra. Revisá tu sesión y las restricciones de Supabase.',
       );
     } finally {
       this.procesando.set(false);
@@ -226,6 +279,10 @@ export class CompraComponent {
 
   async descargarComprobantePdf(): Promise<void> {
     if (!this.ventaId() || !this.funcion) return;
+    if (!this.resumenPagoComprobante()) {
+      this.errorPdf.set('No podemos generar el PDF sin recuperar el resumen final de la compra.');
+      return;
+    }
     if (this.entradasQr().length === 0) {
       this.errorPdf.set('El comprobante requiere los códigos QR de las entradas.');
       return;
@@ -335,20 +392,19 @@ export class CompraComponent {
 
       y += 3;
       agregarLinea('RESUMEN', { negrita: true });
-      agregarImporte('Subtotal', this.totalCompra());
-      if (this.importeDescuentoCupon() > 0) {
-        agregarImporte('Descuento cupón', -this.importeDescuentoCupon());
+      const resumenPago = this.resumenPagoComprobante()!;
+
+      agregarImporte('Subtotal', resumenPago.subtotal);
+      if (resumenPago.descuento > 0) {
+        agregarImporte('Descuentos aplicados', -resumenPago.descuento);
       }
-      if (this.descuentoPrimeraCompra() > 0) {
-        agregarImporte('Descuento primera compra', -this.importeDescuentoPrimeraCompra());
+      if (resumenPago.creditoUsado > 0) {
+        agregarImporte('Crédito aplicado', -resumenPago.creditoUsado);
       }
-      if (this.descuentoMayoresDe50() > 0) {
-        agregarImporte('Descuento mayores', -this.importeDescuentoMayoresDe50());
+      if (this.codigoCreditoInvitado().trim()) {
+        agregarLinea(`Código de canje usado: ${this.codigoCreditoInvitado().trim()}`);
       }
-      if (this.creditoAplicado() > 0) {
-        agregarImporte('Crédito utilizado', -this.creditoAplicado());
-        agregarImporte('Total pagado', this.totalFinalPago(), true);
-      }
+      agregarImporte('Total pagado', resumenPago.totalPagado, true);
 
       y += 7;
       pdf.setFontSize(9);

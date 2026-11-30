@@ -74,7 +74,9 @@
             <ul class="candy-list">
               @for (item of carritoService.carrito(); track item.producto.id) {
                 <li>
-                  <span>{{ item.producto.nombre }} <small>× {{ item.cantidad }}</small></span>
+                  <span
+                    >{{ item.producto.nombre }} <small>× {{ item.cantidad }}</small></span
+                  >
                   <strong>
                     {{ subtotalProducto(item.producto.precio, item.cantidad) | currency: 'ARS' }}
                   </strong>
@@ -104,21 +106,29 @@
         <div class="discount-list">
           @if (descuentoPrimeraCompra() > 0) {
             <div class="discount-row">
-              <span><i class="discount-mark">✓</i> Primera compra · {{ descuentoPrimeraCompra() }} %</span>
+              <span
+                ><i class="discount-mark">✓</i> Primera compra ·
+                {{ descuentoPrimeraCompra() }} %</span
+              >
               <strong>−{{ importeDescuentoPrimeraCompra() | currency: 'ARS' }}</strong>
             </div>
           }
 
           @if (descuentoMayoresDe50() > 0) {
             <div class="discount-row">
-              <span><i class="discount-mark">✓</i> Mayores de 50 · {{ descuentoMayoresDe50() }} %</span>
+              <span
+                ><i class="discount-mark">✓</i> Mayores de 50 · {{ descuentoMayoresDe50() }} %</span
+              >
               <strong>−{{ importeDescuentoMayoresDe50() | currency: 'ARS' }}</strong>
             </div>
           }
 
           @if (cuponAplicado(); as cupon) {
             <div class="discount-row">
-              <span><i class="discount-mark">✓</i> Cupón {{ cupon.codigo }} · {{ cupon.porcentaje }} %</span>
+              <span
+                ><i class="discount-mark">✓</i> Cupón {{ cupon.codigo }} ·
+                {{ cupon.porcentaje }} %</span
+              >
               <strong>−{{ importeDescuentoCupon() | currency: 'ARS' }}</strong>
             </div>
           }
@@ -185,7 +195,9 @@
               @for (recompensa of recompensas; track recompensa) {
                 @if (
                   recompensa.startsWith('entrada_') ||
-                  carritoService.carrito().some((item) => item.producto.categoria === 'Combo' && item.cantidad > 0)
+                  carritoService
+                    .carrito()
+                    .some((item) => item.producto.categoria === 'Combo' && item.cantidad > 0)
                 ) {
                   <button
                     type="button"
@@ -228,6 +240,32 @@
         </header>
 
         @if (!compraConfirmada()) {
+          <div class="guest-contact-fields">
+            @if (!esUsuarioRegistrado()) {
+              <label for="email-contacto">Correo para recibir el comprobante</label>
+              <input
+                id="email-contacto"
+                type="email"
+                autocomplete="email"
+                [value]="emailContacto()"
+                (input)="emailContacto.set($any($event.target).value)"
+                placeholder="tu-correo@ejemplo.com"
+                required
+              />
+            }
+
+            <label for="codigo-credito-invitado">Código de canje (opcional)</label>
+            <input
+              id="codigo-credito-invitado"
+              type="text"
+              maxlength="8"
+              [value]="codigoCreditoInvitado()"
+              (input)="codigoCreditoInvitado.set($any($event.target).value.toUpperCase())"
+              placeholder="Código de 8 caracteres"
+            />
+            <small>El código puede cubrir todo o parte del total.</small>
+          </div>
+
           <fieldset class="payment-methods">
             <legend>Seleccioná cómo pagar</legend>
             <div class="payment-options">
@@ -305,14 +343,19 @@
         </div>
 
         @if (!compraConfirmada()) {
-          <p class="checkout-note">La confirmación es de prueba: no se realiza ningún cobro real.</p>
+          <p class="checkout-note">
+            La confirmación es de prueba: no se realiza ningún cobro real.
+          </p>
           @if (errorCompra()) {
             <p class="checkout-error" role="alert">{{ errorCompra() }}</p>
           }
           <button
             type="button"
             class="primary-action confirm-action"
-            [disabled]="procesando() || (totalFinalPago() > 0 && metodoPago() === null)"
+            [disabled]="
+              procesando() ||
+              (totalFinalPago() > 0 && metodoPago() === null && !codigoCreditoInvitado().trim())
+            "
             (click)="confirmarCompra()"
           >
             {{ procesando() ? 'Registrando compra…' : 'Aceptar pago de prueba' }}
@@ -360,14 +403,22 @@
             <button
               type="button"
               class="primary-action download-ticket"
-              [disabled]="descargandoPdf()"
+              [disabled]="descargandoPdf() || cargandoResumenComprobante() || !resumenPagoComprobante()"
               (click)="descargarComprobantePdf()"
             >
-              {{ descargandoPdf() ? 'Generando PDF…' : 'Descargar entrada en PDF' }}
+              {{
+                descargandoPdf()
+                  ? 'Generando PDF…'
+                  : cargandoResumenComprobante()
+                    ? 'Cargando resumen…'
+                    : 'Descargar entrada en PDF'
+              }}
             </button>
           } @else if (errorQr()) {
             <p class="checkout-error" role="alert">{{ errorQr() }}</p>
-            <p class="checkout-error">No se puede descargar el comprobante hasta contar con los QR de las entradas.</p>
+            <p class="checkout-error">
+              No se puede descargar el comprobante hasta contar con los QR de las entradas.
+            </p>
           } @else {
             <p>Generando el código QR…</p>
           }
@@ -389,6 +440,9 @@
 
           @if (errorPdf()) {
             <p class="checkout-error" role="alert">{{ errorPdf() }}</p>
+          }
+          @if (errorResumenComprobante()) {
+            <p class="checkout-error" role="alert">{{ errorResumenComprobante() }}</p>
           }
 
           <button type="button" class="primary-action" (click)="cerrarModalQr()">

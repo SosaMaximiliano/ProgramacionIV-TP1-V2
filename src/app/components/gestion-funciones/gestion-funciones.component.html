@@ -71,20 +71,94 @@
       @for (funcion of funciones(); track funcion.id) {
         <article class="showtime-row">
           <div>
-            <h3>{{ nombrePelicula(funcion.peliculaId) }}</h3>
+            <h3>
+              {{ nombrePelicula(funcion.peliculaId) }}
+              @if (funcion.estaCancelada) {
+                <span class="cancelled-tag">Cancelada</span>
+              }
+            </h3>
             <p>{{ funcion.fecha }} · {{ funcion.hora }} · {{ nombreSala(funcion.salaId) }} · {{ funcion.proyeccion }} · {{ funcion.idioma }}</p>
           </div>
           <strong>{{ funcion.precioEntrada | currency: 'ARS' }}</strong>
           <div class="row-actions">
-            <button type="button" class="secondary-button" (click)="editarFuncion(funcion)">Editar</button>
-            <button type="button" class="danger-button" (click)="eliminarFuncion(funcion)" [disabled]="eliminandoId() !== null">
-              {{ eliminandoId() === funcion.id ? 'Eliminando…' : 'Eliminar' }}
-            </button>
+            @if (!funcion.estaCancelada) {
+              <button type="button" class="secondary-button" (click)="editarFuncion(funcion)">Editar</button>
+              <button type="button" class="danger-button" (click)="abrirConfirmacionCancelacion(funcion)">Cancelar función</button>
+            }
           </div>
         </article>
       } @empty {
         <p>No hay funciones programadas.</p>
       }
     </section>
+
+    @if (funcionCancelacion(); as funcion) {
+      <div class="cancel-modal-backdrop" (click)="cerrarModalCancelacion()">
+        <section
+          class="cancel-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cancel-modal-title"
+          (click)="$event.stopPropagation()"
+        >
+          @if (resultadoCancelacion(); as resultado) {
+            <span class="section-kicker">AVISO SIMULADO</span>
+            <h2 id="cancel-modal-title">Función cancelada</h2>
+            <p>
+              Se cancelaron {{ resultado.entradas_canceladas }} entradas de
+              {{ resultado.ventas_canceladas }} compras. Los avisos quedaron registrados en
+              Supabase; no se envió ningún correo real.
+            </p>
+            @if (resultado.creditos_invitados.length > 0) {
+              <h3>Códigos de canje para compartir con clientes invitados</h3>
+              <div class="voucher-list">
+                @for (credito of resultado.creditos_invitados; track credito.venta_id) {
+                  <article class="voucher-item">
+                    <span>{{ credito.destinatario }} · compra #{{ credito.venta_id }}</span>
+                    <code>{{ credito.codigo }}</code>
+                    <strong>{{ credito.importe | currency: 'ARS' }}</strong>
+                  </article>
+                }
+              </div>
+            } @else {
+              <p>No hubo compras de invitados que requieran un código de canje.</p>
+            }
+            <button class="primary-button" type="button" (click)="cerrarModalCancelacion()">Cerrar</button>
+          } @else {
+            <span class="section-kicker">CONFIRMAR ACCIÓN</span>
+            <h2 id="cancel-modal-title">¿Cancelar esta función?</h2>
+            <p>
+              {{ nombrePelicula(funcion.peliculaId) }} · {{ funcion.fecha }} · {{ funcion.hora }}
+            </p>
+            <p>
+              Se cancelarán todas las entradas y compras asociadas. Las cuentas registradas
+              recibirán crédito y las compras de invitados recibirán un código de canje.
+              No se podrá cancelar si algún producto de Candy Bar ya fue retirado.
+            </p>
+            @if (cancelacionError()) {
+              <p class="feedback error" role="alert">{{ cancelacionError() }}</p>
+            }
+            <div class="form-actions">
+              <button
+                class="danger-button"
+                type="button"
+                (click)="confirmarCancelacionFuncion()"
+                [disabled]="cancelandoFuncionId() !== null"
+              >
+                {{ cancelandoFuncionId() === funcion.id ? 'Cancelando…' : 'Confirmar cancelación' }}
+              </button>
+              <button
+                class="secondary-button"
+                type="button"
+                (click)="cerrarModalCancelacion()"
+                [disabled]="cancelandoFuncionId() !== null"
+              >
+                Volver
+              </button>
+            </div>
+          }
+        </section>
+      </div>
+    }
   }
 </main>

@@ -2,7 +2,19 @@ import { Service } from '@angular/core';
 import { Funcion } from '../models/funcion.model';
 import { getSupabaseClient } from './supabase-client';
 
-export type DatosFuncion = Omit<Funcion, 'id'>;
+export type DatosFuncion = Omit<Funcion, 'id' | 'estaCancelada'>;
+
+export interface ResultadoCancelacionFuncion {
+  funcion_id: number;
+  ventas_canceladas: number;
+  entradas_canceladas: number;
+  creditos_invitados: {
+    venta_id: number;
+    destinatario: string;
+    codigo: string;
+    importe: number;
+  }[];
+}
 
 @Service()
 export class FuncionService {
@@ -16,7 +28,14 @@ export class FuncionService {
 
   async obtenerPorId(id: number): Promise<Funcion | undefined> {
     const supabase = await getSupabaseClient();
-    const { data, error } = await supabase.from('funciones').select('*').eq('id', id).maybeSingle();
+    const { fecha, hora } = this.ahoraEnArgentina();
+    const { data, error } = await supabase
+      .from('funciones')
+      .select('*')
+      .eq('id', id)
+      .eq('esta_cancelada', false)
+      .or(`fecha.gt.${fecha},and(fecha.eq.${fecha},hora.gt.${hora})`)
+      .maybeSingle();
 
     if (error) throw error;
     if (!data) return undefined;
@@ -26,10 +45,13 @@ export class FuncionService {
 
   async obtenerPorIdPelicula(peliculaId: number): Promise<Funcion[]> {
     const supabase = await getSupabaseClient();
+    const { fecha, hora } = this.ahoraEnArgentina();
     const { data, error } = await supabase
       .from('funciones')
       .select('*')
       .eq('pelicula_id', peliculaId)
+      .eq('esta_cancelada', false)
+      .or(`fecha.gt.${fecha},and(fecha.eq.${fecha},hora.gt.${hora})`)
       .order('fecha')
       .order('hora');
     if (error) throw error;
@@ -48,10 +70,14 @@ export class FuncionService {
     if (error) throw error;
   }
 
-  async eliminar(id: number): Promise<void> {
+  async cancelarPorCine(id: number): Promise<ResultadoCancelacionFuncion> {
     const supabase = await getSupabaseClient();
-    const { error } = await supabase.from('funciones').delete().eq('id', id);
+    const { data, error } = await supabase.rpc('cancelar_funcion_cine', {
+      p_funcion_id: id,
+    });
     if (error) throw error;
+    if (!data) throw new Error('Supabase no devolvió el resultado de la cancelación.');
+    return data as ResultadoCancelacionFuncion;
   }
 
   private aRegistro(funcion: DatosFuncion) {
@@ -63,6 +89,22 @@ export class FuncionService {
       precio_entrada: funcion.precioEntrada,
       idioma: funcion.idioma,
       proyeccion: funcion.proyeccion,
+    };
+  }
+
+  private ahoraEnArgentina(): { fecha: string; hora: string } {
+    const ahora = new Date();
+    return {
+      fecha: new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'America/Argentina/Buenos_Aires',
+      }).format(ahora),
+      hora: new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'America/Argentina/Buenos_Aires',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23',
+      }).format(ahora),
     };
   }
 
@@ -79,6 +121,7 @@ export class FuncionService {
       precioEntrada: Number(funcion.precio_entrada),
       idioma: funcion.idioma,
       proyeccion: funcion.proyeccion,
+      estaCancelada: Boolean(funcion.esta_cancelada),
     };
   }
 }

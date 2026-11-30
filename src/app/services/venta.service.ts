@@ -21,7 +21,7 @@ export class VentaService {
     if (authError) throw authError;
     if (!user) throw new Error('Se requiere una sesión para comprar.');
 
-    const { data, error } = await supabase.rpc('confirmar_compra_con_credito', {
+    const { data, error } = await supabase.rpc('confirmar_compra_con_email_y_canje', {
       p_funcion_id: compra.funcionId,
       p_butacas: compra.butacas,
       p_productos: compra.productos.map((item) => ({
@@ -34,8 +34,9 @@ export class VentaService {
       p_total: compra.total,
       p_codigo_cupon: compra.codigoCupon,
       p_recompensa: compra.recompensa,
+      p_email_contacto: compra.emailContacto,
+      p_codigo_credito_invitado: compra.codigoCreditoInvitado,
     });
-
     if (error) throw error;
     if (data === null) throw new Error('Supabase no devolvió el ID de la venta.');
 
@@ -139,22 +140,28 @@ export class VentaService {
       venta_id: number;
       codigo: string;
       fecha_venta: string;
+      funcion_fecha: string;
+      funcion_hora: string;
       esta_pagado: boolean;
       esta_cancelada: boolean;
       retirado: boolean;
       retirado_en: string | null;
-      productos: {
-        nombre: string;
-        cantidad: number;
-        precio_unitario: number;
-        componentes: { nombre: string; cantidad: number }[] | null;
-      }[] | null;
+      productos:
+        | {
+            nombre: string;
+            cantidad: number;
+            precio_unitario: number;
+            componentes: { nombre: string; cantidad: number }[] | null;
+          }[]
+        | null;
     };
 
     return {
       ventaId: retiro.venta_id,
       codigo: retiro.codigo,
       fechaVenta: retiro.fecha_venta,
+      funcionFecha: retiro.funcion_fecha,
+      funcionHora: retiro.funcion_hora,
       estaPagado: retiro.esta_pagado,
       estaCancelada: retiro.esta_cancelada,
       retirado: retiro.retirado,
@@ -267,6 +274,7 @@ export class VentaService {
       descuentoPorcentaje: data.descuento_porcentaje,
       descuentoImporte: Number(data.descuento_importe),
       precioFinal: Number(data.precio_final),
+      creditoUsado: Number(data.credito_usado ?? 0),
       formaPago: data.forma_pago,
       estaPagado: data.esta_pagado,
       estaCancelada: data.esta_cancelada,

@@ -10,4 +10,5 @@ export interface Funcion {
   precioEntrada: number;
   idioma: IdiomaFuncion;
   proyeccion: ProyeccionFuncion;
+  estaCancelada: boolean;
 }

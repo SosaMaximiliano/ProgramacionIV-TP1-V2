@@ -18,6 +18,7 @@ export interface Venta {
   descuentoPorcentaje: number;
   descuentoImporte: number;
   precioFinal: number;
+  creditoUsado: number;
   formaPago: FormaPago;
   estaPagado: boolean;
   estaCancelada: boolean;
@@ -50,6 +51,8 @@ export interface RetiroCandy {
   ventaId: number;
   codigo: string;
   fechaVenta: string;
+  funcionFecha: string;
+  funcionHora: string;
   estaPagado: boolean;
   estaCancelada: boolean;
   retirado: boolean;
@@ -81,6 +84,8 @@ export interface DatosCompra {
   productos: ProductoCompra[];
   codigoCupon: string | null;
   recompensa: RecompensaCanje | null;
+  emailContacto: string | null;
+  codigoCreditoInvitado: string | null;
 }
 
 export type RecompensaCanje = 'entrada_50' | 'entrada_100' | 'combo_30' | 'combo_50';

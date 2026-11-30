@@ -4,7 +4,10 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Funcion, IdiomaFuncion, ProyeccionFuncion } from '../../models/funcion.model';
 import { Pelicula } from '../../models/pelicula.model';
 import { Sala } from '../../models/sala.model';
-import { FuncionService } from '../../services/funcion.service';
+import {
+  FuncionService,
+  ResultadoCancelacionFuncion,
+} from '../../services/funcion.service';
 import { PeliculaService } from '../../services/pelicula.service';
 import { SalaService } from '../../services/sala.service';
 
@@ -23,8 +26,11 @@ export class GestionFuncionesComponent implements OnInit {
   funciones = signal<Funcion[]>([]);
   cargando = signal(true);
   guardando = signal(false);
-  eliminandoId = signal<number | null>(null);
   editandoId = signal<number | null>(null);
+  funcionCancelacion = signal<Funcion | null>(null);
+  resultadoCancelacion = signal<ResultadoCancelacionFuncion | null>(null);
+  cancelacionError = signal('');
+  cancelandoFuncionId = signal<number | null>(null);
   salaAsignadaId = signal<number | null>(null);
   error = signal('');
   mensaje = signal('');
@@ -83,7 +89,11 @@ export class GestionFuncionesComponent implements OnInit {
 
     const salaDisponible = this.salas().find((sala) => {
       return !funcionesOrdenadas.some((funcion) => {
-        if (funcion.salaId !== sala.id || funcion.id === this.editandoId()) {
+        if (
+          funcion.estaCancelada ||
+          funcion.salaId !== sala.id ||
+          funcion.id === this.editandoId()
+        ) {
           return false;
         }
         const peliculaExistente = this.peliculas().find((item) => item.id === funcion.peliculaId);
@@ -194,23 +204,44 @@ export class GestionFuncionesComponent implements OnInit {
     this.salaAsignadaId.set(null);
   }
 
-  async eliminarFuncion(funcion: Funcion): Promise<void> {
-    if (!window.confirm(`¿Eliminar la función del ${funcion.fecha} a las ${funcion.hora}?`)) return;
-    this.eliminandoId.set(funcion.id);
-    this.error.set('');
-    this.mensaje.set('');
+  abrirConfirmacionCancelacion(funcion: Funcion): void {
+    this.funcionCancelacion.set(funcion);
+    this.resultadoCancelacion.set(null);
+    this.cancelacionError.set('');
+  }
+
+  cerrarModalCancelacion(): void {
+    if (this.cancelandoFuncionId() !== null) return;
+    this.funcionCancelacion.set(null);
+    this.resultadoCancelacion.set(null);
+    this.cancelacionError.set('');
+  }
+
+  async confirmarCancelacionFuncion(): Promise<void> {
+    const funcion = this.funcionCancelacion();
+    if (!funcion || this.cancelandoFuncionId() !== null) return;
+
+    this.cancelandoFuncionId.set(funcion.id);
+    this.cancelacionError.set('');
     try {
-      await this.funcionService.eliminar(funcion.id);
-      if (this.editandoId() === funcion.id) this.cancelarEdicion();
-      this.funciones.update((lista) => lista.filter((item) => item.id !== funcion.id));
-      this.mensaje.set('La función se eliminó.');
+      const resultado = await this.funcionService.cancelarPorCine(funcion.id);
+      this.resultadoCancelacion.set(resultado);
+      this.funciones.update((lista) =>
+        lista.map((item) =>
+          item.id === funcion.id ? { ...item, estaCancelada: true } : item,
+        ),
+      );
+      this.mensaje.set('La función se canceló. Los avisos simulados quedaron registrados en Supabase.');
     } catch (error) {
       console.error(error);
-      this.error.set(
-        'No se pudo eliminar la función. Puede tener entradas u otros registros asociados.',
-      );
+      const mensaje =
+        typeof error === 'object' && error !== null && 'message' in error
+          ? String(error.message)
+          : 'No se pudo cancelar la función. No se aplicaron cambios.';
+      this.cancelacionError.set(mensaje);
     } finally {
-      this.eliminandoId.set(null);
+      this.cancelandoFuncionId.set(null);
     }
   }
+
 }
