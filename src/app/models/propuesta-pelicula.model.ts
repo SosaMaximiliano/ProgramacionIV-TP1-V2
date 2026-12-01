@@ -15,6 +15,7 @@ export type EstadoPropuestaPelicula = 'pendiente' | 'aceptada' | 'rechazada';
 export interface PropuestaPelicula extends DatosPropuestaPelicula {
   id: number;
   usuarioId: string;
+  nombreUsuario: string;
   estado: EstadoPropuestaPelicula;
   creadoEn: string;
 }

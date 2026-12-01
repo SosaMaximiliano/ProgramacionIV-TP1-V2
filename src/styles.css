@@ -71,3 +71,100 @@ button:disabled {
   background: rgba(242, 189, 85, 0.35);
   color: #fff;
 }
+
+/* Cancelación de compras de invitado en el modal del comprobante. */
+.guest-cancel-section {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0;
+  padding: 14px;
+  border: 1px solid var(--cine-border);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.guest-cancel-section > p {
+  margin: 0;
+  color: var(--cine-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.guest-cancel-link {
+  width: fit-content;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #e7a0a0;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.guest-cancel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.guest-cancel-actions .danger-action {
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid rgba(225, 103, 103, 0.45);
+  border-radius: 8px;
+  background: rgba(170, 55, 55, 0.18);
+  color: #ffcaca;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.guest-cancel-actions button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.guest-refund-code {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin: 18px 0;
+  padding: 17px;
+  border: 1px solid rgba(242, 189, 85, 0.35);
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(242, 189, 85, 0.1), rgba(255, 255, 255, 0.02));
+}
+
+.guest-refund-code > span {
+  color: var(--cine-muted);
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.guest-refund-code > strong {
+  color: var(--cine-gold-light);
+  font-size: 21px;
+}
+
+.guest-refund-code > p {
+  margin: 0;
+  color: var(--cine-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.guest-refund-code > code {
+  padding: 8px 11px;
+  border: 1px dashed rgba(242, 189, 85, 0.5);
+  border-radius: 8px;
+  background: #0d1118;
+  color: var(--cine-text);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+}

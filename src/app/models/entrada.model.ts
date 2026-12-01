@@ -14,7 +14,7 @@ export interface Entrada {
     salaId: number;
     proyeccion: string;
     idioma: string;
-    pelicula: { nombre: string; imagen: string } | null;
+    pelicula: { nombre: string; imagen: string; duracion: number } | null;
   } | null;
   codigo: string;
 }
@@ -33,6 +33,6 @@ export interface EntradaDesdeSupabase {
     sala_id: number;
     proyeccion: string;
     idioma: string;
-    pelicula: { nombre: string; imagen: string } | null;
+    pelicula: { nombre: string; imagen: string; duracion: number } | null;
   } | null;
 }

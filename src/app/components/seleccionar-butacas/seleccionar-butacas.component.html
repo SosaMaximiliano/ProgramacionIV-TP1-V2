@@ -185,11 +185,17 @@
           </button>
         } @else {
           @if (edadMinima() > 0) {
-            <form [formGroup]="formularioEdad">
-              <label class="form-field">
-                Fecha de nacimiento
-                <input type="date" formControlName="fechaNacimiento" />
+            <form class="guest-age-check" [formGroup]="formularioEdad">
+              <label class="guest-age-label" for="guest-fecha-nacimiento">
+                <span>Fecha de nacimiento</span>
+                <small>La necesitamos para validar la restricción de edad de la película.</small>
               </label>
+              <input
+                id="guest-fecha-nacimiento"
+                type="date"
+                formControlName="fechaNacimiento"
+                autocomplete="bday"
+              />
 
               @if (
                 formularioEdad.controls.fechaNacimiento.touched &&

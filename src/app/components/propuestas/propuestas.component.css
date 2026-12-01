@@ -20,6 +20,7 @@
 .proposal-card { padding: 18px; }
 .proposal-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
 .proposal-date { color: var(--cine-muted); font-size: 10px; }
+.proposal-author { display: block; margin-top: 5px; color: var(--cine-gold-light); font-size: 11px; font-weight: 650; }
 .proposal-card-heading h2 { margin: 5px 0 0; color: var(--cine-text); font-size: 18px; }
 .proposal-status { padding: 5px 9px; border: 1px solid var(--cine-border); border-radius: 999px; font-size: 10px; font-weight: 700; text-transform: capitalize; }
 .proposal-status.pending { border-color: rgb(242 189 85 / 30%); background: rgb(242 189 85 / 8%); color: var(--cine-gold-light); }

@@ -47,6 +47,8 @@ export class SeleccionarButacasComponent implements OnDestroy {
   > | null = null;
 
   private supabaseRealtime?: Awaited<ReturnType<typeof getSupabaseClient>>;
+  private intervaloOcupacion: ReturnType<typeof setInterval> | null = null;
+  private butacasAvisadas = new Set<number>();
 
   constructor(
     private route: ActivatedRoute,
@@ -110,10 +112,15 @@ export class SeleccionarButacasComponent implements OnDestroy {
       //Las butacas se generan con la distribución configurada para la sala.
       this.filasButacas.set(this.butacaService.obtenerButacasDeSala(this.sala));
 
-      //Por ahora la ocupación todavía se conserva localmente.
+      //La ocupación se vuelve a consultar en Supabase durante la selección.
       this.butacasOcupadas.set(
         await this.butacaFuncionService.obtenerButacasOcupadas(this.funcionId, this.filasButacas()),
       );
+      this.intervaloOcupacion = setInterval(() => {
+        void this.actualizarOcupacion().catch((error) =>
+          console.error('No se pudo actualizar la ocupación de butacas:', error),
+        );
+      }, 1000);
 
       const pelicula = await this.peliculaService.obtenerPorId(this.peliculaId);
       this.preventaDesde = pelicula?.preventaDesde ?? null;
@@ -164,8 +171,10 @@ export class SeleccionarButacasComponent implements OnDestroy {
   }
 
   //Si no ingresó al principio
-  irAIngresar() {
+  async irAIngresar(): Promise<void> {
+    this.mensajeAcceso.set('');
     if (!this.funcion || this.butacasSeleccionadas().length === 0) return;
+    if (!(await this.verificarDisponibilidadSeleccion())) return;
 
     this.router.navigate(['/login'], {
       state: { datosCompra: this.datosCompra() },
@@ -177,37 +186,8 @@ export class SeleccionarButacasComponent implements OnDestroy {
     this.mensajeAcceso.set('');
 
     if (!this.funcion || this.butacasSeleccionadas().length === 0) return;
-    const seleccionadasAntesDeConsultar = this.butacasSeleccionadas();
+    if (!(await this.verificarDisponibilidadSeleccion())) return;
 
-    try {
-      const ocupadas = await this.butacaFuncionService.obtenerButacasOcupadas(
-        this.funcionId,
-        this.filasButacas(),
-      );
-
-      this.butacasOcupadas.set(ocupadas);
-
-      const butacasTomadas = seleccionadasAntesDeConsultar.filter((butaca) =>
-        ocupadas.includes(butaca.id),
-      );
-
-      if (butacasTomadas.length > 0) {
-        this.butacasSeleccionadas.update((seleccionadas) =>
-          seleccionadas.filter((butaca) => !ocupadas.includes(butaca.id)),
-        );
-
-        const nombres = butacasTomadas.map((butaca) => `${butaca.fila}${butaca.numero}`).join(', ');
-
-        this.mensajeAcceso.set(
-          `La butaca ${nombres} fue tomada por otra persona y se quitó de tu selección. Elegí otra para continuar.`,
-        );
-        return;
-      }
-    } catch (error) {
-      console.error('No se pudo verificar la ocupación antes de continuar:', error);
-      this.mensajeAcceso.set('No pudimos verificar las butacas. Intentá de nuevo.');
-      return;
-    }
     if (this.edadMinima() > 0) {
       const usuario = this.supabaseService.usuarioActual();
       const fechaNacimiento = usuario?.user_metadata?.['fecha_nacimiento'];
@@ -243,6 +223,8 @@ export class SeleccionarButacasComponent implements OnDestroy {
   //Si sigue como invitado
   async seguirComoInvitado(): Promise<void> {
     this.mensajeAcceso.set('');
+    if (!this.funcion || this.butacasSeleccionadas().length === 0) return;
+    if (!(await this.verificarDisponibilidadSeleccion())) return;
 
     if (this.edadMinima() > 0) {
       const control = this.formularioEdad.controls.fechaNacimiento;
@@ -288,6 +270,7 @@ export class SeleccionarButacasComponent implements OnDestroy {
     this.noCumpleEdadMinima.set(false);
 
     try {
+      if (!(await this.verificarDisponibilidadSeleccion())) return;
       if (!this.supabaseService.usuarioActual()) {
         await this.supabaseService.iniciarSesionInvitado();
       }
@@ -308,6 +291,62 @@ export class SeleccionarButacasComponent implements OnDestroy {
     return this.validacionesService.requiereAcompanante(fechaNacimiento, edadMinima);
   }
 
+  private async verificarDisponibilidadSeleccion(): Promise<boolean> {
+    try {
+      return await this.actualizarOcupacion();
+    } catch (error) {
+      console.error('No se pudo verificar la ocupación antes de continuar:', error);
+      this.mensajeAcceso.set('No pudimos verificar las butacas. Intentá de nuevo.');
+      return false;
+    }
+  }
+
+  private async actualizarOcupacion(): Promise<boolean> {
+    if (!this.filasButacas().length) return false;
+
+    const ocupadas = await this.butacaFuncionService.obtenerButacasOcupadas(
+      this.funcionId,
+      this.filasButacas(),
+    );
+    this.butacasOcupadas.set(ocupadas);
+
+    // Conserva el aviso mientras alguna butaca que lo originó siga ocupada.
+    // Cuando vuelve a estar libre, elimina el aviso del mapa.
+    for (const butacaId of this.butacasAvisadas) {
+      if (!ocupadas.includes(butacaId)) this.butacasAvisadas.delete(butacaId);
+    }
+
+    const butacasTomadas = this.butacasSeleccionadas().filter((butaca) =>
+      ocupadas.includes(butaca.id),
+    );
+
+    if (butacasTomadas.length > 0) {
+      butacasTomadas.forEach((butaca) => this.butacasAvisadas.add(butaca.id));
+      this.butacasSeleccionadas.update((seleccionadas) =>
+        seleccionadas.filter((butaca) => !ocupadas.includes(butaca.id)),
+      );
+    }
+
+    const mensajeEsDeOcupacion = this.mensajeAcceso().startsWith('La butaca ');
+    if (this.butacasAvisadas.size > 0) {
+      const idsAvisados = [...this.butacasAvisadas];
+      const nombres = this.filasButacas()
+        .flatMap((fila) => fila.bloques.flat())
+        .filter((butaca) => idsAvisados.includes(butaca.id))
+        .map((butaca) => `${butaca.fila}${butaca.numero}`)
+        .join(', ');
+      this.mensajeAcceso.set(
+        `La butaca ${nombres} ya fue seleccionada por otra persona y se quitó de tu selección.`,
+      );
+    } else if (mensajeEsDeOcupacion) {
+      this.mensajeAcceso.set('');
+    }
+
+    if (butacasTomadas.length > 0) return false;
+
+    return this.butacasSeleccionadas().length > 0;
+  }
+
   private async suscribirCambiosDeOcupacion(): Promise<void> {
     const supabase = await getSupabaseClient();
     this.supabaseRealtime = supabase;
@@ -322,32 +361,9 @@ export class SeleccionarButacasComponent implements OnDestroy {
           table: 'entradas',
           filter: `funcion_id=eq.${this.funcionId}`,
         },
-        async (payload) => {
+        async () => {
           try {
-            const ocupadas = await this.butacaFuncionService.obtenerButacasOcupadas(
-              this.funcionId,
-              this.filasButacas(),
-            );
-
-            this.butacasOcupadas.set(ocupadas);
-
-            const butacasTomadas = this.butacasSeleccionadas().filter((butaca) =>
-              ocupadas.includes(butaca.id),
-            );
-
-            if (butacasTomadas.length > 0) {
-              this.butacasSeleccionadas.update((seleccionadas) =>
-                seleccionadas.filter((butaca) => !ocupadas.includes(butaca.id)),
-              );
-
-              const nombres = butacasTomadas
-                .map((butaca) => `${butaca.fila}${butaca.numero}`)
-                .join(', ');
-
-              this.mensajeAcceso.set(
-                `La butaca ${nombres} fue tomada por otra persona y se quitó de tu selección.`,
-              );
-            }
+            await this.actualizarOcupacion();
           } catch (error) {
             console.error('No se pudo actualizar la ocupación de butacas:', error);
           }
@@ -356,6 +372,11 @@ export class SeleccionarButacasComponent implements OnDestroy {
       .subscribe();
   }
   async ngOnDestroy(): Promise<void> {
+    if (this.intervaloOcupacion) {
+      clearInterval(this.intervaloOcupacion);
+      this.intervaloOcupacion = null;
+    }
+
     if (this.canalEntradas && this.supabaseRealtime) {
       await this.supabaseRealtime.removeChannel(this.canalEntradas);
     }

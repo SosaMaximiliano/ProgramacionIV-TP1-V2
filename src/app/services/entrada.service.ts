@@ -17,7 +17,7 @@ export class EntradaService {
           sala_id,
           proyeccion,
           idioma,
-          pelicula:peliculas(nombre, imagen)
+          pelicula:peliculas(nombre, imagen, duracion)
         )`,
       )
       .eq('id', id)
@@ -44,7 +44,13 @@ export class EntradaService {
             salaId: data.funcion.sala_id,
             proyeccion: data.funcion.proyeccion,
             idioma: data.funcion.idioma,
-            pelicula: data.funcion.pelicula,
+            pelicula: data.funcion.pelicula
+              ? {
+                  nombre: data.funcion.pelicula.nombre,
+                  imagen: data.funcion.pelicula.imagen,
+                  duracion: Number(data.funcion.pelicula.duracion),
+                }
+              : null,
           }
         : null,
       codigo: data.codigo_validacion,
@@ -92,7 +98,7 @@ export class EntradaService {
           sala_id,
           proyeccion,
           idioma,
-          pelicula:peliculas(nombre, imagen)
+          pelicula:peliculas(nombre, imagen, duracion)
         )`,
       )
       .eq('codigo_validacion', codigo.trim().toUpperCase())
@@ -118,7 +124,13 @@ export class EntradaService {
             salaId: data.funcion.sala_id,
             proyeccion: data.funcion.proyeccion,
             idioma: data.funcion.idioma,
-            pelicula: data.funcion.pelicula,
+            pelicula: data.funcion.pelicula
+              ? {
+                  nombre: data.funcion.pelicula.nombre,
+                  imagen: data.funcion.pelicula.imagen,
+                  duracion: Number(data.funcion.pelicula.duracion),
+                }
+              : null,
           }
         : null,
       codigo: data.codigo_validacion,

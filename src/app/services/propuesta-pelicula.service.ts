@@ -7,6 +7,17 @@ import {
   PropuestaPendiente,
 } from '../models/propuesta-pelicula.model';
 
+interface PropuestaAdminDesdeSupabase {
+  id: number;
+  usuario_id: string;
+  nombre_usuario: string;
+  titulo: string;
+  descripcion: string;
+  motivo: string;
+  estado: string;
+  creado_en: string;
+}
+
 @Service()
 export class PropuestaPeliculaService {
   async obtenerPendienteActual(): Promise<PropuestaPendiente | null> {
@@ -56,15 +67,13 @@ export class PropuestaPeliculaService {
 
   async obtenerTodas(): Promise<PropuestaPelicula[]> {
     const supabase = await getSupabaseClient();
-    const { data, error } = await supabase
-      .from('propuestas_peliculas')
-      .select('id, usuario_id, titulo, descripcion, motivo, estado, creado_en')
-      .order('creado_en', { ascending: false });
+    const { data, error } = await supabase.rpc('obtener_propuestas_admin');
 
     if (error) throw error;
-    return (data ?? []).map((propuesta) => ({
+    return ((data ?? []) as PropuestaAdminDesdeSupabase[]).map((propuesta) => ({
       id: propuesta.id,
       usuarioId: propuesta.usuario_id,
+      nombreUsuario: propuesta.nombre_usuario,
       titulo: propuesta.titulo,
       descripcion: propuesta.descripcion,
       motivo: propuesta.motivo,

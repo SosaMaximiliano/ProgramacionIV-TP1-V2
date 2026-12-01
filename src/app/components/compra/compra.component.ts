@@ -71,6 +71,12 @@ export class CompraComponent {
   preventaHasta: string | null = null;
   emailContacto = signal('');
   codigoCreditoInvitado = signal('');
+  mostrarConfirmacionCancelacionInvitado = signal(false);
+  cancelandoCompraInvitado = signal(false);
+  compraInvitadoCancelada = signal(false);
+  codigoCreditoDevolucion = signal<string | null>(null);
+  importeCreditoDevolucion = signal(0);
+  errorCancelacionInvitado = signal('');
   resumenPagoComprobante = signal<ResumenPagoComprobante | null>(null);
   cargandoResumenComprobante = signal(false);
   errorResumenComprobante = signal('');
@@ -135,7 +141,7 @@ export class CompraComponent {
   }
 
   seleccionarMetodoPago(metodo: FormaPago): void {
-    if (this.usarSaldo() && this.totalFinalPago() === 0) return;
+    if (this.totalFinalPago() === 0) return;
 
     this.metodoPago.update((actual) => (actual === metodo ? null : metodo));
   }
@@ -148,8 +154,8 @@ export class CompraComponent {
       ? ''
       : this.codigoCreditoInvitado().trim();
 
-    if (!this.esUsuarioRegistrado() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      this.errorCompra.set('Ingresá un correo válido para recibir el comprobante.');
+    if (!this.esUsuarioRegistrado() && (!email || !email.includes('@'))) {
+      this.errorCompra.set('Ingresá un correo válido.');
       return;
     }
 
@@ -264,6 +270,11 @@ export class CompraComponent {
         this.errorQr.set('La compra quedó registrada, pero no se pudo generar el código QR.');
       }
     } catch (error) {
+      if (this.esConflictoDeButaca(error)) {
+        this.errorCompra.set('La butaca ya fue seleccionada.');
+        return;
+      }
+
       console.error(error);
       const detalle =
         typeof error === 'object' && error !== null && 'message' in error
@@ -277,6 +288,19 @@ export class CompraComponent {
     } finally {
       this.procesando.set(false);
     }
+  }
+
+  private esConflictoDeButaca(error: unknown): boolean {
+    if (typeof error !== 'object' || error === null || !('code' in error)) return false;
+
+    const errorSupabase = error as { code?: unknown; message?: unknown; details?: unknown };
+    const descripcion = `${errorSupabase.message ?? ''} ${errorSupabase.details ?? ''}`;
+
+    return (
+      errorSupabase.code === '23505' &&
+      (descripcion.includes('entradas_butaca_emitida_unica') ||
+        descripcion.includes('entradas_butaca_emitida_utilizada_unica'))
+    );
   }
 
   subtotalProducto(precio: number, cantidad: number): number {
@@ -447,9 +471,40 @@ export class CompraComponent {
   }
 
   cerrarModalQr() {
+    if (this.cancelandoCompraInvitado()) return;
     this.mostrarModalQr.set(false);
     this.carritoService.limpiar();
     this.router.navigateByUrl('/inicio');
+  }
+
+  async cancelarCompraInvitado(): Promise<void> {
+    const id = this.ventaId();
+    if (!id || this.esUsuarioRegistrado() || this.cancelandoCompraInvitado()) return;
+
+    this.cancelandoCompraInvitado.set(true);
+    this.errorCancelacionInvitado.set('');
+    try {
+      const resultado = await this.ventaService.cancelarCompra(id);
+      if (!resultado.esInvitado || !resultado.codigoCanje) {
+        throw new Error('No se recibió el código de devolución para esta compra.');
+      }
+
+      this.importeCreditoDevolucion.set(resultado.creditoAcreditado);
+      this.codigoCreditoDevolucion.set(resultado.codigoCanje);
+      this.compraInvitadoCancelada.set(true);
+      this.mostrarConfirmacionCancelacionInvitado.set(false);
+      this.entradasQr.set([]);
+      this.codigoRetiroCandy.set(null);
+    } catch (error) {
+      console.error(error);
+      this.errorCancelacionInvitado.set(
+        typeof error === 'object' && error !== null && 'message' in error
+          ? String(error.message)
+          : 'No se pudo cancelar la compra. Revisá que falten al menos dos horas para la función y que no se hayan usado las entradas o retirado los productos.',
+      );
+    } finally {
+      this.cancelandoCompraInvitado.set(false);
+    }
   }
 
   descuentoPrimeraCompra = signal(0);
@@ -480,6 +535,7 @@ export class CompraComponent {
       this.descuentoPrimeraCompra.set(descuento.descuentoPrimeraCompra);
       this.descuentoMayoresDe50.set(descuento.descuentoMayores);
       this.saldoCredito.set(credito);
+      if (this.totalFinalPago() === 0) this.metodoPago.set(null);
     } catch (error) {
       console.error(error);
       this.errorCompra.set('No pudimos comprobar si corresponde el descuento.');
@@ -506,7 +562,12 @@ export class CompraComponent {
 
   importeDescuentoCupon(): number {
     const porcentaje = this.cuponAplicado()?.porcentaje ?? 0;
-    return Math.round(((this.totalCompra() * porcentaje) / 100) * 100) / 100;
+    const porcentajePrevio = Math.min(
+      100,
+      this.descuentoPrimeraCompra() + this.descuentoMayoresDe50(),
+    );
+    const porcentajeEfectivo = Math.min(porcentaje, Math.max(0, 100 - porcentajePrevio));
+    return Math.round(((this.totalCompra() * porcentajeEfectivo) / 100) * 100) / 100;
   }
 
   importeDescuentoMayoresDe50(): number {
@@ -549,10 +610,15 @@ export class CompraComponent {
       const cupon = await this.ventaService.validarCupon(this.codigoCupon());
       this.cuponAplicado.set(cupon);
       this.codigoCupon.set(cupon.codigo);
+      if (this.totalFinalPago() === 0) this.metodoPago.set(null);
     } catch (error) {
       console.error(error);
       this.cuponAplicado.set(null);
-      this.errorCupon.set(error instanceof Error ? error.message : 'No se pudo validar el cupón.');
+      const mensaje =
+        typeof error === 'object' && error !== null && 'message' in error
+          ? String(error.message)
+          : '';
+      this.errorCupon.set(mensaje || 'No se pudo validar el cupón.');
     } finally {
       this.validandoCupon.set(false);
     }
@@ -633,6 +699,7 @@ export class CompraComponent {
     if (!this.puedeCanjear(recompensa)) return;
 
     this.recompensaSeleccionada.set(recompensa);
+    if (this.totalFinalPago() === 0) this.metodoPago.set(null);
     this.errorCanje.set('');
   }
 }

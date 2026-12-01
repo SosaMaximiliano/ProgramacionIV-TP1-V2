@@ -95,11 +95,11 @@
           <small>Las contraseñas no coinciden</small>
         }
       </label>
-      @if (mensaje) {
-        <p class="auth-message" role="alert">{{ mensaje }}</p>
+      @if (mensaje()) {
+        <p class="auth-message" role="alert">{{ mensaje() }}</p>
       }
-      <button class="auth-submit" type="submit" [disabled]="procesando || formRegistro.invalid">
-        {{ procesando ? 'Creando cuenta…' : 'Crear cuenta y obtener descuento' }}
+      <button class="auth-submit" type="submit" [disabled]="procesando() || formRegistro.invalid">
+        {{ procesando() ? 'Creando cuenta…' : 'Crear cuenta y obtener descuento' }}
       </button>
     </form>
     <p class="auth-switch">¿Ya tenés cuenta? <a routerLink="/login">Iniciá sesión</a></p>

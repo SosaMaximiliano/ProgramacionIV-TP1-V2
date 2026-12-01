@@ -28,9 +28,9 @@ export class RegistroComponent {
   };
   password = '';
   repetirPassword = '';
-  mensaje = '';
+  mensaje = signal('');
   registroCompletado = signal<boolean>(false);
-  procesando = false;
+  procesando = signal(false);
 
   private fb = inject(FormBuilder);
 
@@ -65,33 +65,67 @@ export class RegistroComponent {
     this.datosRegistro.colorOjos = this.formRegistro.get('colorOjos')?.value;
     this.datosRegistro.diasVacaciones = this.formRegistro.get('diasVacaciones')?.value;
     this.password = this.formRegistro.get('password')?.value;
+    this.repetirPassword = this.formRegistro.get('repetirPassword')?.value;
   }
 
   async registrarse() {
-    this.mensaje = '';
+    this.mensaje.set('');
+    this.registroCompletado.set(false);
+    this.moverValoresControl();
 
     if (this.password !== this.repetirPassword) {
-      this.mensaje = 'Las contraseñas no coinciden.';
+      this.mensaje.set('Las contraseñas no coinciden.');
       return;
     }
 
-    this.procesando = true;
-
-    this.moverValoresControl();
+    this.procesando.set(true);
 
     try {
       const datos: DatosRegistro = { ...this.datosRegistro, password: this.password };
       const sesionIniciada = await this.supabaseService.registrarse(datos);
 
       if (sesionIniciada) {
-        this.mensaje = 'Registro exitoso.';
+        this.registroCompletado.set(true);
+        this.mensaje.set('Cuenta creada correctamente.');
         await this.router.navigateByUrl('/inicio');
+      } else {
+        this.registroCompletado.set(true);
+        this.mensaje.set(
+          'La cuenta fue creada. Revisá tu correo para confirmar la dirección antes de iniciar sesión.',
+        );
       }
     } catch (error) {
-      this.mensaje = 'No se pudo completar el registro.';
-      console.log(error);
+      console.error(error);
+      this.mensaje.set(this.mensajeErrorRegistro(error));
     } finally {
-      this.procesando = false;
+      this.procesando.set(false);
     }
+  }
+
+  private mensajeErrorRegistro(error: unknown): string {
+    const mensaje =
+      typeof error === 'object' && error !== null && 'message' in error
+        ? String(error.message)
+        : '';
+
+    if (/user already registered|already registered|user_already_exists/i.test(mensaje)) {
+      return 'Ya existe una cuenta con ese correo. Iniciá sesión o registrate con otra dirección.';
+    }
+
+    if (/password/i.test(mensaje)) {
+      return 'La contraseña no cumple los requisitos de seguridad. Usá al menos 8 caracteres.';
+    }
+
+    if (/email|e-mail/i.test(mensaje)) {
+      return 'No se pudo registrar ese correo. Verificá que esté escrito correctamente e intentá de nuevo.';
+    }
+
+    if (/fetch|network|timeout|failed to send/i.test(mensaje)) {
+      return 'No pudimos conectar con el servicio de registro. Revisá tu conexión e intentá de nuevo.';
+    }
+
+    return mensaje
+      ? `No se pudo completar el registro: ${mensaje}`
+      : 'No se pudo completar el registro. Intentá nuevamente.';
   }
 }

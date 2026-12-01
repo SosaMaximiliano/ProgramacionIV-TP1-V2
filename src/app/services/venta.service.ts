@@ -34,7 +34,7 @@ export class VentaService {
       p_total: compra.total,
       p_codigo_cupon: compra.codigoCupon,
       p_recompensa: compra.recompensa,
-      p_email_contacto: compra.emailContacto,
+      p_email_contacto: compra.emailContacto?.trim() || user.email?.trim() || null,
       p_codigo_credito_invitado: compra.codigoCreditoInvitado,
     });
     if (error) throw error;
@@ -140,8 +140,6 @@ export class VentaService {
       venta_id: number;
       codigo: string;
       fecha_venta: string;
-      funcion_fecha: string;
-      funcion_hora: string;
       esta_pagado: boolean;
       esta_cancelada: boolean;
       retirado: boolean;
@@ -160,8 +158,6 @@ export class VentaService {
       ventaId: retiro.venta_id,
       codigo: retiro.codigo,
       fechaVenta: retiro.fecha_venta,
-      funcionFecha: retiro.funcion_fecha,
-      funcionHora: retiro.funcion_hora,
       estaPagado: retiro.esta_pagado,
       estaCancelada: retiro.esta_cancelada,
       retirado: retiro.retirado,
@@ -187,9 +183,12 @@ export class VentaService {
     return Number(data);
   }
 
-  async cancelarCompra(
-    ventaId: number,
-  ): Promise<{ creditoAcreditado: number; saldoCredito: number }> {
+  async cancelarCompra(ventaId: number): Promise<{
+    creditoAcreditado: number;
+    saldoCredito: number;
+    codigoCanje: string | null;
+    esInvitado: boolean;
+  }> {
     const supabase = await getSupabaseClient();
     const { data, error } = await supabase.rpc('cancelar_compra', {
       p_venta_id: ventaId,
@@ -198,7 +197,9 @@ export class VentaService {
     if (error) throw error;
     return {
       creditoAcreditado: Number(data.credito_acreditado),
-      saldoCredito: Number(data.saldo_credito),
+      saldoCredito: Number(data.saldo_credito ?? 0),
+      codigoCanje: data.codigo_canje ? String(data.codigo_canje) : null,
+      esInvitado: Boolean(data.es_invitado),
     };
   }
 
@@ -261,7 +262,8 @@ export class VentaService {
     const supabase = await getSupabaseClient();
     const { data, error } = await supabase.from('ventas').select('*').eq('id', id).maybeSingle();
 
-    if (error) return null;
+    if (error) throw error;
+    if (!data) return null;
 
     // Indicar `Venta` como tipo de retorno no sirve para manejar las columnas que devuelve
     // Supabase: puedo acceder a las propiedades, pero no tienen el contenido de la tabla.

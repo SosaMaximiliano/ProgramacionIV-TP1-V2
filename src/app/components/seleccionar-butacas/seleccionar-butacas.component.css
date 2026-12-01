@@ -259,6 +259,58 @@
   margin: 5px;
 }
 
+.guest-age-check {
+  display: grid;
+  gap: 9px;
+  margin: 14px 0;
+  padding: 13px;
+  border: 1px solid var(--cine-border);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.guest-age-label {
+  display: grid;
+  gap: 4px;
+}
+
+.guest-age-label span {
+  color: var(--cine-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.guest-age-label small {
+  color: var(--cine-muted);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.guest-age-check input[type='date'] {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 10px;
+  border: 1px solid var(--cine-border);
+  border-radius: 8px;
+  outline: none;
+  background: #0d1118;
+  color: var(--cine-text);
+  color-scheme: dark;
+  font: inherit;
+  font-size: 12px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.guest-age-check input[type='date']:focus {
+  border-color: var(--cine-gold);
+  box-shadow: 0 0 0 3px rgba(242, 189, 85, 0.12);
+}
+
+.guest-age-check .payment-error {
+  margin: 0;
+  font-size: 11px;
+}
+
 .botones-operacion {
   display: flex;
   justify-content: center;

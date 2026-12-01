@@ -19,18 +19,33 @@ begin
 
   v_es_anonimo := coalesce((auth.jwt() ->> 'is_anonymous')::boolean, true);
 
-  v_email := coalesce(
-    nullif(lower(btrim(coalesce(p_email_contacto, ''))), ''),
-    nullif(lower(btrim(coalesce(auth.jwt() ->> 'email', ''))), '')
-  );
+  if v_es_anonimo then
+    -- Solo al invitado se le pide ingresar un correo de contacto.
+    v_email := nullif(lower(btrim(coalesce(p_email_contacto, ''))), '');
 
-  if v_email is null
-     or v_email !~* '^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$' then
-    raise exception 'Ingresá un correo electrónico válido para recibir el comprobante.';
-  end if;
+    if v_email is null or position('@' in v_email) = 0 then
+      raise exception 'Ingresá un correo válido.';
+    end if;
+  else
+    -- El correo de cuenta se obtiene automáticamente; no se pide al cliente.
+    v_email := coalesce(
+      nullif(lower(btrim(coalesce(p_email_contacto, ''))), ''),
+      nullif(lower(btrim(coalesce(auth.jwt() ->> 'email', ''))), ''),
+      (
+        select nullif(lower(btrim(u.email)), '')
+        from auth.users as u
+        where u.id = v_usuario_id
+      ),
+      (
+        select nullif(lower(btrim(p.email)), '')
+        from public.profiles as p
+        where p.id = v_usuario_id
+      )
+    );
 
-  if v_es_anonimo and v_email is null then
-    raise exception 'La compra como invitado requiere un correo electrónico.';
+    if v_email is null then
+      raise exception 'No pudimos obtener el correo de tu cuenta.';
+    end if;
   end if;
 
   if v_codigo is not null then

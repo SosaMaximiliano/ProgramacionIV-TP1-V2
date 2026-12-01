@@ -178,7 +178,9 @@
               <p class="inline-error" role="alert">{{ errorCupon() }}</p>
             }
             @if (cuponAplicado()) {
-              <p class="inline-success" role="status">Cupón aplicado correctamente.</p>
+              <p class="inline-success" role="status">
+                Cupón aplicado: descuenta {{ importeDescuentoCupon() | currency: 'ARS' }}.
+              </p>
             }
           </div>
 
@@ -255,11 +257,12 @@
                 <input
                   id="email-contacto"
                   class="guest-input"
-                  type="email"
+                  type="text"
+                  inputmode="email"
                   autocomplete="email"
                   [value]="emailContacto()"
                   (input)="emailContacto.set($any($event.target).value)"
-                  placeholder="tu-correo@ejemplo.com"
+                  placeholder="usuario@dominio"
                   required
                 />
               </label>
@@ -287,7 +290,7 @@
                 type="button"
                 class="payment-option"
                 [class.selected]="metodoPago() === formasPago.Debito"
-                [disabled]="usarSaldo() && totalFinalPago() === 0"
+                [disabled]="totalFinalPago() === 0"
                 (click)="seleccionarMetodoPago(formasPago.Debito)"
               >
                 <span>Débito</span><small>Simulado</small>
@@ -296,7 +299,7 @@
                 type="button"
                 class="payment-option"
                 [class.selected]="metodoPago() === formasPago.Credito"
-                [disabled]="usarSaldo() && totalFinalPago() === 0"
+                [disabled]="totalFinalPago() === 0"
                 (click)="seleccionarMetodoPago(formasPago.Credito)"
               >
                 <span>Crédito</span><small>Simulado</small>
@@ -305,7 +308,7 @@
                 type="button"
                 class="payment-option"
                 [class.selected]="metodoPago() === formasPago.Efectivo"
-                [disabled]="usarSaldo() && totalFinalPago() === 0"
+                [disabled]="totalFinalPago() === 0"
                 (click)="seleccionarMetodoPago(formasPago.Efectivo)"
               >
                 <span>Efectivo</span><small>Simulado</small>
@@ -314,7 +317,7 @@
                 type="button"
                 class="payment-option"
                 [class.selected]="metodoPago() === formasPago.Transferencia"
-                [disabled]="usarSaldo() && totalFinalPago() === 0"
+                [disabled]="totalFinalPago() === 0"
                 (click)="seleccionarMetodoPago(formasPago.Transferencia)"
               >
                 <span>Transferencia</span><small>Simulada</small>
@@ -390,8 +393,20 @@
           aria-labelledby="modal-titulo"
           (click)="$event.stopPropagation()"
         >
-          <h2 id="modal-titulo">¡Compra confirmada!</h2>
-          <p>Tus entradas se generaron correctamente.</p>
+          <h2 id="modal-titulo">
+            {{ compraInvitadoCancelada() ? 'Compra cancelada' : '¡Compra confirmada!' }}
+          </h2>
+
+          @if (compraInvitadoCancelada()) {
+            <p>La compra quedó cancelada. Las entradas y el código de retiro anteriores ya no son válidos.</p>
+            <section class="guest-refund-code" aria-label="Código de devolución">
+              <span>Crédito para otra compra</span>
+              <strong>{{ importeCreditoDevolucion() | currency: 'ARS' }}</strong>
+              <p>Ingresá este código al comprar como invitado. El saldo restante se conserva para otra compra.</p>
+              <code>{{ codigoCreditoDevolucion() }}</code>
+            </section>
+          } @else {
+            <p>Tus entradas se generaron correctamente.</p>
 
           @if (entradasQr().length > 0) {
             <section class="ticket-qr-list" aria-label="Entradas generadas">
@@ -451,6 +466,7 @@
               }
             </section>
           }
+          }
 
           @if (errorPdf()) {
             <p class="checkout-error" role="alert">{{ errorPdf() }}</p>
@@ -459,7 +475,50 @@
             <p class="checkout-error" role="alert">{{ errorResumenComprobante() }}</p>
           }
 
-          <button type="button" class="primary-action" (click)="cerrarModalQr()">
+          @if (!esUsuarioRegistrado() && !compraInvitadoCancelada()) {
+            <section class="guest-cancel-section">
+              @if (mostrarConfirmacionCancelacionInvitado()) {
+                <p>Se cancelará la compra completa y recibirás un código por el importe acreditable. Esta acción no se puede deshacer.</p>
+                @if (errorCancelacionInvitado()) {
+                  <p class="checkout-error" role="alert">{{ errorCancelacionInvitado() }}</p>
+                }
+                <div class="guest-cancel-actions">
+                  <button
+                    type="button"
+                    class="secondary-action"
+                    [disabled]="cancelandoCompraInvitado()"
+                    (click)="mostrarConfirmacionCancelacionInvitado.set(false)"
+                  >
+                    Mantener compra
+                  </button>
+                  <button
+                    type="button"
+                    class="danger-action"
+                    [disabled]="cancelandoCompraInvitado()"
+                    (click)="cancelarCompraInvitado()"
+                  >
+                    {{ cancelandoCompraInvitado() ? 'Cancelando…' : 'Confirmar cancelación' }}
+                  </button>
+                </div>
+              } @else {
+                <p>Podés cancelar hasta dos horas antes de la función. El importe se devuelve como código de canje.</p>
+                <button
+                  type="button"
+                  class="guest-cancel-link"
+                  (click)="mostrarConfirmacionCancelacionInvitado.set(true)"
+                >
+                  Cancelar esta compra
+                </button>
+              }
+            </section>
+          }
+
+          <button
+            type="button"
+            class="primary-action"
+            [disabled]="cancelandoCompraInvitado()"
+            (click)="cerrarModalQr()"
+          >
             Volver al inicio
           </button>
         </section>

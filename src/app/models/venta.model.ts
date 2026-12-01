@@ -51,8 +51,6 @@ export interface RetiroCandy {
   ventaId: number;
   codigo: string;
   fechaVenta: string;
-  funcionFecha: string;
-  funcionHora: string;
   estaPagado: boolean;
   estaCancelada: boolean;
   retirado: boolean;
